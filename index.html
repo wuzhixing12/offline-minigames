@@ -2392,7 +2392,7 @@
   </noscript>
   <header class="hero">
     <div class="hero-copy">
-      <span class="eyebrow"><i class="dot"></i><span id="hero-count">80 款游戏 · v1.57 · 双击即玩</span></span>
+      <span class="eyebrow"><i class="dot"></i><span id="hero-count">80 款游戏 · v1.58 · 双击即玩</span></span>
       <h1>离线小游戏合集</h1>
       <p class="welcome">欢迎您游玩此小游戏合集</p>
       <p class="lead">不用联网、不用安装、不用解压。<span id="lead-count">80</span> 款游戏完整打包在这一个文件里，双击就能玩。挑一个开始，或者把手气交给骰子。</p>
@@ -2601,7 +2601,7 @@
 
   <footer class="foot">
     <div class="foot-bottom">
-      <span>离线小游戏合集 · 单文件版 · <button class="ver-btn" id="updates-btn" type="button" title="查看更新日志">v1.57 · 更新日志</button></span>
+      <span>离线小游戏合集 · 单文件版 · <button class="ver-btn" id="updates-btn" type="button" title="查看更新日志">v1.58 · 更新日志</button></span>
       <span id="foot-en">80 games · 11 categories · fully offline</span>
     </div>
   </footer>
@@ -2633,7 +2633,7 @@
       <button class="sheet-close" id="updates-close" type="button" aria-label="关闭更新日志">×</button>
     </div>
     <div class="sheet-body upd-log">
-      <div class="upd-ver"><b>v1.57</b><span>2026-12-06</span></div>
+      <div class="upd-ver"><b>v1.58</b><span>2026-12-06</span></div>
       <ul>
         <li>《暗潮幸存者》Meta 化大更新：
           <ul>
@@ -2644,7 +2644,7 @@
           </ul>
         </li>
       </ul>
-      <div class="upd-ver"><b>v1.56</b><span>2026-12-06</span></div>
+      <div class="upd-ver"><b>v1.57</b><span>2026-12-06</span></div>
       <ul>
         <li>《暗潮幸存者》大型更新：
           <ul>
@@ -2655,31 +2655,39 @@
           </ul>
         </li>
       </ul>
-      <div class="upd-ver"><b>v1.55</b><span>2026-12-05</span></div>
+      <div class="upd-ver"><b>v1.56</b><span>2026-12-05</span></div>
       <ul>
         <li>为 14 款游戏的存档读写接入统一存档 util（saveUtil），把分散的 localStorage 调用收敛成 load / save / migrate 三个安全方法。</li>
         <li>涉及游戏：对联、记忆翻牌、找不同、数桥、数字拼图、棋子翻面（reversi）、消消乐、渔港、打地鼠、雨夜迷宫、字形记忆、诗词填空、弹幕清除、黄金矿工；旧版存档自动迁移。</li>
       </ul>
-      <div class="upd-ver"><b>v1.54</b><span>2026-12-05</span></div>
+      <div class="upd-ver"><b>v1.55</b><span>2026-12-05</span></div>
       <ul>
         <li>12 款游戏的计时循环由 setInterval 统一升级为 requestAnimationFrame（rAF）+ deltaTime 驱动；页面后台或最小化时自动暂停计时，更省电。</li>
         <li>游戏底层不再依赖固定间隔定时器，动画帧由浏览器统一调度、页面不可见时暂停，整体更省电，音画手感与玩法时长不变。</li>
       </ul>
-      <div class="upd-ver"><b>v1.53</b><span>2026-12-05</span></div>
+      <div class="upd-ver"><b>v1.54</b><span>2026-12-05</span></div>
       <ul>
         <li>目录表格的手游评级 / 难度 / 时长与首页数据源（META）全面对齐，64 款游戏的标注按最新重校结果同步。</li>
         <li>规则表（GAME_RULES）核对完整，所有带引导的游戏均有规则条目。</li>
       </ul>
-      <div class="upd-ver"><b>v1.52</b><span>2026-12-05</span></div>
+      <div class="upd-ver"><b>v1.53</b><span>2026-12-05</span></div>
       <ul>
         <li>新增 TXFx 统一游戏反馈层（纯原生零依赖）：粒子爆炸、飘字、屏幕震动、合成器音效四项能力。</li>
         <li>《记忆翻牌》《数独》接入：配对 / 填数成功爆粒子升调音效、错误低音警示 + 震屏、通关彩带与三连音。</li>
         <li>两款游戏仍零依赖、完全离线；index.html 内联源码与 games/*.html 同步一致。</li>
       </ul>
-      <div class="upd-ver"><b>v1.51</b><span>2026-12-05</span></div>
+      <div class="upd-ver"><b>v1.52</b><span>2026-12-05</span></div>
       <ul>
         <li>《黑白棋》补上全套操作手感反馈：落子 / 翻转 / 非法落子 / 悔棋 / AI 落子各有专属音效，胜负平配小旋律；落子弹翻转飘字（翻转 ≥4 子放大震屏）；状态栏加 aria-live。</li>
         <li>《找不同》补齐反馈：找到差异、点错、用提示、通关、超时各配音效，原有机制保持不变。</li>
+      </ul>
+      <div class="upd-ver"><b>v1.51.0</b><span>2026-11-27</span></div>
+      <ul>
+        <li>80 款游戏各自拆成独立源码文件「games/游戏id.html」，可直接双击调试；「index.html」仍是唯一事实来源与单文件发行版。</li>
+        <li>80 款补齐游戏截图（此前只有 17 张），按游戏 id 命名，README 同步说明。</li>
+        <li>接入匿名游玩统计：每局结束上报一次计数，不含昵称、邮箱等任何个人信息，本地存档不受影响。</li>
+        <li>跨设备云存档开发完成，但邮件发信服务尚未就绪，先下线「☁ 云同步」入口避免点击报错；恢复时把页面里的 CLOUD_ON 改回 true。</li>
+        <li>依赖更新（Dependabot）改为按月分组，减少 PR 噪音。</li>
       </ul>
       <div class="upd-ver"><b>v1.50.5</b><span>2026-11-24</span></div>
       <ul>
@@ -5491,6 +5499,10 @@ var FUN_LABEL = { S:'强烈推荐', A:'很值得玩', B:'值得一试', C:'一�
 
   /* ---------- 最近更新 ---------- */
   var UPDATES = [
+    { d:'11-27', type:'opt', t:'云同步入口暂时下线', n:'邮件发信服务未就绪，先隐藏「☁ 云同步」入口，避免点击后报错；匿名游玩统计与本地存档不受影响。', act:'top', cta:'回到顶部' },
+    { d:'11-27', type:'opt', t:'80 款补齐游戏截图', n:'此前只有 17 张，现在每款都有对应截图，按游戏 id 命名，README 同步说明。', act:'top', cta:'回到顶部' },
+    { d:'11-27', type:'opt', t:'80 款拆成独立源码文件', n:'games/ 目录下每款一个可独立运行的文件，方便单款调试；index.html 仍是单文件发行版。', act:'top', cta:'回到顶部' },
+    { d:'11-26', type:'new', t:'匿名游玩统计上线', n:'每局结束上报一次匿名计数，不含个人信息；存档仍然只留在本机。', act:'top', cta:'回到顶部' },
     { d:'11-24', type:'opt', t:'《符卡夜行》难度、练习与暂停', n:'新增简单 / 普通 / 困难三档难度与按难度分开的最高分；符卡扩到 8 张，加入羽符「折翼回廊」与月华「朔望双环」；可从任意符卡单独练习，Esc / P 暂停、切窗自动暂停，结算加入 S–D 评级。', act:'game', id:'danmaku', cta:'定位游戏' },
     { d:'11-23', type:'new', t:'谈判博弈《暗盘》', n:'雾港六夜与六位卖家周旋：在未知市价下试探、施压、诈价，用耐心和信任把价钱压到底线；六单净利决定 S–D 评级。', act:'game', id:'anpan', cta:'定位游戏' },
     { d:'11-23', type:'new', t:'《雨夜疑云》三章十五案', n:'案件从 5 起扩到三章 15 起，新增液体压强、单摆、胡克定律、折射、热膨胀、欧姆定律、抛体、视重、圆周运动与力矩 10 个现场；每案数值随机、连答两问，加入三星评价、侦查分、章节小结、档案室重演、10 项成就与三轮终局对质。', act:'game', id:'rainmystery', cta:'定位游戏' },
@@ -8450,7 +8462,7 @@ var FUN_LABEL = { S:'强烈推荐', A:'很值得玩', B:'值得一试', C:'一�
       var el = document.getElementById(id);
       if (el) el.textContent = v;
     }
-    setTxt('top-count', n + ' 款'); setTxt('hero-count', n + ' 款游戏 · v1.57 · 双击即玩');
+    setTxt('top-count', n + ' 款'); setTxt('hero-count', n + ' 款游戏 · v1.58 · 双击即玩');
     setTxt('lead-count', n);
     setTxt('rail-count', n + ' 款');
     setTxt('foot-count', n);
