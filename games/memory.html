@@ -274,6 +274,192 @@
   <p class="foot">点击两张牌配对 · 全部配完即获胜 · R 键重开</p>
 </div>
 
+
+<!-- TXFx unified feedback layer (game-feel util) -->
+<script>/* ============================================================
+   TXFx — 统一游戏反馈层 (game-feel util，注入到每款游戏源码)
+   ------------------------------------------------------------
+   挂载到 window.TXFx，供游戏内部调用。纯原生、零依赖、自包含。
+   借助一个固定定位的全屏 <canvas> 绘制粒子 / 飘字，不侵入游戏自己的画布。
+   自动尊重 prefers-reduced-motion（关闭震动与粒子但保留飘字）。
+   用法：
+     TXFx.burst(x, y, {color, n})      粒子爆炸
+     TXFx.text(x, y, str, {color})     飘字（+"123" / 连击等）
+     TXFx.shake({power, dur})          屏幕震动（位移整幅画布）
+     TXFx.beep(freq, {dur,type,vol})   一个合成器音效（可选，若游戏无音频）
+   ============================================================ */
+(function () {
+  'use strict';
+  if (window.TXFx) return;   // 已存在则跳过，避免重复注入
+  var reduceMotion = window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  var cv = null, ctx = null;
+  var parts = [], floats = [];
+  var shake = { t: 0, dur: 0, mag: 0, ox: 0, oy: 0 };
+  var raf = null, running = false;
+  var last = 0;
+
+  function ensureCanvas() {
+    if (cv) return;
+    cv = document.createElement('canvas');
+    cv.id = 'txfx-canvas';
+    cv.style.cssText =
+      'position:fixed;left:0;top:0;width:100%;height:100%;z-index:99999;' +
+      'pointer-events:none;';
+    cv.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(cv);
+    ctx = cv.getContext('2d');
+    resize();
+    window.addEventListener('resize', resize);
+  }
+  function resize() {
+    if (!cv) return;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(window.innerWidth * dpr);
+    cv.height = Math.round(window.innerHeight * dpr);
+    ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function loop(t) {
+    if (!running) return;
+    raf = requestAnimationFrame(loop);
+    var dt = Math.min(0.05, (t - last) / 1000 || 0.016);
+    last = t;
+    update(dt);
+    draw();
+  }
+  function ensureLoop() {
+    if (running) return;
+    running = true;
+    last = performance.now();
+    raf = requestAnimationFrame(loop);
+  }
+  function update(dt) {
+    // particles
+    for (var i = parts.length - 1; i >= 0; i--) {
+      var p = parts[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += (p.g || 260) * dt;
+      p.vx *= (1 - (p.drag || 0.9) * dt);
+      p.life -= dt;
+      if (p.life <= 0) { parts.splice(i, 1); }
+    }
+    // floaters
+    for (var j = floats.length - 1; j >= 0; j--) {
+      var f = floats[j];
+      f.y -= f.speed * dt;
+      f.life -= dt;
+      if (f.life <= 0) floats.splice(j, 1);
+    }
+    // shake
+    if (shake.t > 0) {
+      shake.t -= dt;
+      var k = shake.t / shake.dur;
+      shake.ox = (Math.random() - 0.5) * 2 * shake.mag * k;
+      shake.oy = (Math.random() - 0.5) * 2 * shake.mag * k;
+      if (shake.t <= 0) { shake.ox = 0; shake.oy = 0; }
+    }
+  }
+  function draw() {
+    if (!ctx) return;
+    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    ctx.save();
+    if (shake.t > 0) ctx.translate(shake.ox, shake.oy);
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i];
+      ctx.globalAlpha = Math.max(0, p.life / p.max);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (var j = 0; j < floats.length; j++) {
+      var f = floats[j];
+      ctx.globalAlpha = Math.min(1, f.life / 0.3);
+      ctx.font = '900 ' + (f.size || 18) + 'px "Segoe UI","Microsoft YaHei",sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+      ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = f.color || '#ffffff';
+      ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  var api = {
+    burst: function (x, y, opts) {
+      opts = opts || {};
+      var n = opts.n || 12;
+      var colors = opts.colors || [opts.color || '#5eead4', '#38bdf8', '#a78bfa'];
+      if (reduceMotion) return;
+      ensureCanvas(); ensureLoop();
+      for (var i = 0; i < n; i++) {
+        var a = Math.random() * Math.PI * 2;
+        var sp = 40 + Math.random() * 180;
+        parts.push({
+          x: x, y: y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp - 40,
+          life: 0.4 + Math.random() * 0.5,
+          max: 0.9,
+          r: 1.5 + Math.random() * 3,
+          color: colors[i % colors.length],
+          drag: 2.2,
+          g: 180
+        });
+      }
+    },
+    text: function (x, y, str, opts) {
+      opts = opts || {};
+      floats.push({
+        x: x, y: y, text: String(str),
+        life: opts.life || 0.9, speed: opts.speed || 60,
+        color: opts.color || '#ffffff', size: opts.size
+      });
+      ensureCanvas(); ensureLoop();
+      if (floats.length > 24) floats.shift();
+    },
+    shake: function (opts) {
+      if (reduceMotion) return;
+      opts = opts || {};
+      ensureCanvas();
+      shake.t = opts.dur || 0.25;
+      shake.dur = opts.dur || 0.25;
+      shake.mag = Math.max(2, opts.power || 8);
+      ensureLoop();
+    },
+    beep: function (freq, opts) {
+      opts = opts || {};
+      try {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        var ac = window.__txfx_actx || (window.__txfx_actx = new AC());
+        if (ac.state === 'suspended') { try { ac.resume(); } catch (e) {} }
+        var o = ac.createOscillator(), g = ac.createGain();
+        o.type = opts.type || 'sine';
+        o.frequency.setValueAtTime(freq, ac.currentTime);
+        if (opts.slideTo) o.frequency.linearRampToValueAtTime(opts.slideTo, ac.currentTime + (opts.dur || 0.08));
+        g.gain.setValueAtTime(0.0001, ac.currentTime);
+        g.gain.exponentialRampToValueAtTime(opts.vol || 0.04, ac.currentTime + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + (opts.dur || 0.08));
+        o.connect(g); g.connect(ac.destination);
+        o.start(); o.stop(ac.currentTime + (opts.dur || 0.08) + 0.03);
+      } catch (e) {}
+    },
+    // 便捷组合：在 (x,y) 处既有爆炸又飘字
+    pop: function (x, y, text, opts) {
+      this.burst(x, y, opts);
+      if (text != null) this.text(x, y, text, opts);
+    },
+    _reset: function () { parts.length = 0; floats.length = 0; shake.t = 0; }
+  };
+  window.TXFx = api;
+})();</script>
 <script>
 (function () {
   'use strict';
@@ -597,6 +783,16 @@
         b.classList.add('matched');
         matched++;
         updatePairs();
+        setTimeout(function () {
+          if (typeof TXFx !== 'undefined') {
+            var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+            var cx = (ra.left + ra.right + rb.left + rb.right) / 4;
+            var cy = (ra.top + ra.bottom + rb.top + rb.bottom) / 4;
+            TXFx.burst(cx, cy, { n: 14, colors: ['#5eead4', '#7cffb2', '#4ad6ff'] });
+            if (matched % 4 === 0) TXFx.text(cx, cy - 26, matched + ' 连对', { color: '#ffd166' });
+            TXFx.beep(620 + matched * 18, { dur: 0.07, type: 'triangle', vol: 0.03 });
+          }
+        }, 0);
         if (mode.timed && mode.extend) bonusMs += mode.extend * 1000;
         if (matched === pairCount()) { busy = false; win(); return; }
         if (mode.shuffleEvery && matched % mode.shuffleEvery === 0) {
@@ -608,6 +804,10 @@
     } else {
       var x = first, y = second;
       first = null; second = null;
+      if (typeof TXFx !== 'undefined') {
+        TXFx.beep(160, { dur: 0.1, type: 'square', vol: 0.03, slideTo: 90 });
+        TXFx.shake({ power: 5, dur: 0.2 });
+      }
       y.classList.add('shake');
       if (mode.lives) {
         lives = Math.max(0, lives - 1);
@@ -658,6 +858,12 @@
     if (roundOver) return;
     roundOver = true;
     busy = true;
+    if (typeof TXFx !== 'undefined') {
+      var br = boardEl.getBoundingClientRect();
+      TXFx.burst(br.left + br.width / 2, br.top + br.height / 2, { n: 46, colors: ['#ffd166', '#7cffb2', '#4ad6ff', '#ff8fa3'] });
+      TXFx.beep(523, { dur: 0.09, type: 'sine', vol: 0.045 });
+      TXFx.beep(659, { dur: 0.1, type: 'sine', vol: 0.04, slideTo: 880 });
+    }
     var isRecord = saveBest();
     var b = bests[modeId];
     makeOverlay(
@@ -673,6 +879,10 @@
     if (roundOver) return;
     roundOver = true;
     busy = true;
+    if (typeof TXFx !== 'undefined') {
+      TXFx.shake({ power: 9, dur: 0.25 });
+      TXFx.beep(110, { dur: 0.12, type: 'sawtooth', vol: 0.035, slideTo: 60 });
+    }
     makeOverlay(
       '挑战失败',
       title,
