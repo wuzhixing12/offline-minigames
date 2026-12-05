@@ -13227,8 +13227,7 @@ button:focus-visible{outline:2px solid rgba(126,224,255,0.72);outline-offset:2px
 </html>
 </textarea>
 
-<textarea id="src-fishingharbor" hidden>
-<!DOCTYPE html>
+<textarea id="src-fishingharbor" hidden><!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -13968,6 +13967,29 @@ button{background:linear-gradient(180deg,rgba(126,224,255,.16),rgba(126,224,255,
 (function(){
   'use strict';
 
+  // 统一存档 util (saveUtil)：统一 localStorage 读写、异常兜底
+  var SV = (function () {
+    function load(key, _d) {
+      try { var raw = localStorage.getItem(key); return (raw == null) ? _d : JSON.parse(raw); }
+      catch (e) { return _d; }
+    }
+    function save(key, v) {
+      try { localStorage.setItem(key, JSON.stringify(v)); return true; }
+      catch (e) { return false; }
+    }
+    function migrate(oKey, nKey, pick) {
+      try {
+        if (localStorage.getItem(nKey) != null) return false;
+        var old = localStorage.getItem(oKey); if (old == null) return false;
+        var v = pick ? pick(old) : old; if (v === undefined) return false;
+        localStorage.setItem(nKey, JSON.stringify(v));
+        try { localStorage.removeItem(oKey); } catch (e) {}
+        return true;
+      } catch (e) { return false; }
+    }
+    return { load: load, save: save, migrate: migrate };
+  })();
+
   var KEY = 'tx_fishing_v2';
   var OLD_KEY = 'tx_fishing_v1';
   var TIDE_MS = 50000;
@@ -14245,21 +14267,20 @@ button{background:linear-gradient(180deg,rgba(126,224,255,.16),rgba(126,224,255,
   }
   function esc(t){
     return String(t).replace(/[&<>"]/g, function(c){
-      return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c];
+      return { '&':'&', '<':'<', '>':'>', '"':'"' }[c];
     });
   }
 
   function save(){
-    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
+    SV.save(KEY, S);
   }
   function load(){
-    var raw = null;
-    try { raw = localStorage.getItem(KEY); } catch(e){}
+    var raw = SV.load(KEY, null);
     if (raw){
-      try { mergeState(JSON.parse(raw)); return; } catch(e){}
+      try { mergeState(raw); return; } catch(e){}
     }
     try {
-      var old = JSON.parse(localStorage.getItem(OLD_KEY) || 'null');
+      var old = SV.load(OLD_KEY, null);
       if (old) migrateOld(old);
     } catch(e){}
   }
@@ -15234,8 +15255,7 @@ button{background:linear-gradient(180deg,rgba(126,224,255,.16),rgba(126,224,255,
 })();
 </script>
 </body>
-</html>
-</textarea>
+</html></textarea>
 
 <textarea id="src-gomoku" hidden>
 <!DOCTYPE html>
@@ -23645,6 +23665,18 @@ requestAnimationFrame(frame);
 <script>
 (function(){
 "use strict";
+/* rAF-throttled interval：电池友好，页面隐藏时 rAF 不回调、自动暂停；fn 至少每 ms 触发一次。返回 {stop} 句柄，用 stopRaf 停止。 */
+function rafInterval(fn, ms){
+  var ok = true, last = 0;
+  function loop(ts){
+    if(!ok) return;
+    if(ts - last >= ms){ last = ts; fn(); }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+  return { stop: function(){ ok = false; } };
+}
+function stopRaf(h){ if(h && typeof h.stop === 'function') h.stop(); }
 var SUITS = [
   { ch:'♠', red:false }, { ch:'♥', red:true }, { ch:'♦', red:true }, { ch:'♣', red:false }
 ];
@@ -23766,7 +23798,7 @@ function toast(msg){
 function newGame(opts){
   opts = opts || {};
   stopAuto();
-  clearInterval(timerId); timerId = null;
+  stopRaf(timerId); timerId = null;
   var mode = opts.mode || (state ? state.mode : 'klondike');
   var rng = (typeof opts.seed === 'number') ? mulberry32(opts.seed) : null;
   var daily = !!opts.daily;
@@ -23829,7 +23861,7 @@ function startTimer(){
     state.counted = true;
     if(!state.daily){ stats[state.mode].played++; saveStats(); }
   }
-  timerId = setInterval(function(){
+  timerId = rafInterval(function(){
     if(!state || state.won) return;
     document.getElementById('s-time').textContent = fmt((Date.now()-state.startAt)/1000);
   }, 1000);
@@ -24304,14 +24336,14 @@ function autoComplete(){
   startTimer();
   stopAuto();
   if(state.mode === 'spider'){
-    autoId = setInterval(function(){
+    autoId = rafInterval(function(){
       if(!collectSpiderSets(true)){ stopAuto(); render(); return; }
       render();
       if(state.won) stopAuto();
     }, 180);
     return;
   }
-  autoId = setInterval(function(){
+  autoId = rafInterval(function(){
     var did = false;
     for(var c=0;c<7 && !did;c++){
       if(!state.tableau[c].length) continue;
@@ -24325,7 +24357,7 @@ function autoComplete(){
   }, 130);
 }
 function stopAuto(){
-  if(autoId){ clearInterval(autoId); autoId = null; }
+  if(autoId){ stopRaf(autoId); autoId = null; }
   if(state) state.auto = false;
 }
 
@@ -24337,7 +24369,7 @@ function checkWin(){
     for(var f=0;f<4;f++) if(state.found[f].length !== 13) return false;
   }
   state.won = true;
-  clearInterval(timerId); timerId = null;
+  stopRaf(timerId); timerId = null;
   stopAuto();
   var t = elapsed();
   if(state.mode === 'spider'){
@@ -63521,6 +63553,18 @@ kbd{
 </div>
 
 <script>
+/* rAF-throttled interval：电池友好，页面隐藏时 rAF 不回调、自动暂停；fn 至少每 ms 触发一次。返回 {stop} 句柄，用 stopRaf 停止。 */
+function rafInterval(fn, ms){
+  var ok = true, last = 0;
+  function loop(ts){
+    if(!ok) return;
+    if(ts - last >= ms){ last = ts; fn(); }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+  return { stop: function(){ ok = false; } };
+}
+function stopRaf(h){ if(h && typeof h.stop === 'function') h.stop(); }
 /* ================= 基础数据 ================= */
 var STAT_DEFS = [
   { k:'money',  name:'财富' },
@@ -66390,12 +66434,12 @@ function rollBirth() {
   btn.textContent = '正在摇号…';
   if (reroll) reroll.hidden = true;
   var ticks = 0;
-  var timer = setInterval(function () {
+  var timer = rafInterval(function () {
     var b = BIRTHS[rnd(BIRTHS.length)];
     box.innerHTML = '<div class="rollname">' + b.emoji + ' ' + b.name + '</div>';
     ticks++;
     if (ticks >= 12) {
-      clearInterval(timer);
+      stopRaf(timer);
       ROLLING = false;
       finishRoll();
     }
@@ -67938,7 +67982,8 @@ renderStart();
 setTimeout(openIntro, 320);
 </script>
 </body>
-</html></textarea>
+</html>
+</textarea>
 
 <textarea id="src-survivor" hidden>
 <!DOCTYPE html>
@@ -84837,8 +84882,7 @@ else init();
 </script>
 </body>
 </html></textarea>
-<textarea id="src-danmaku" hidden>
-<!DOCTYPE html>
+<textarea id="src-danmaku" hidden><!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -85082,6 +85126,28 @@ else init();
 <script>
 (function(){
   'use strict';
+  // 统一存档 util (saveUtil)：统一 localStorage 读写、异常兜底
+  var S = (function () {
+    function load(key, _d) {
+      try { var raw = localStorage.getItem(key); return (raw == null) ? _d : JSON.parse(raw); }
+      catch (e) { return _d; }
+    }
+    function save(key, v) {
+      try { localStorage.setItem(key, JSON.stringify(v)); return true; }
+      catch (e) { return false; }
+    }
+    function migrate(oKey, nKey, pick) {
+      try {
+        if (localStorage.getItem(nKey) != null) return false;
+        var old = localStorage.getItem(oKey); if (old == null) return false;
+        var v = pick ? pick(old) : old; if (v === undefined) return false;
+        localStorage.setItem(nKey, JSON.stringify(v));
+        try { localStorage.removeItem(oKey); } catch (e) {}
+        return true;
+      } catch (e) { return false; }
+    }
+    return { load: load, save: save, migrate: migrate };
+  })();
   var W=480,H=720;
   var cv=document.getElementById('cv');
   var DPR=Math.min(2,window.devicePixelRatio||1);
@@ -85107,13 +85173,13 @@ else init();
   };
   var DIFF_KEYS=['easy','normal','hard'];
   var diffKey='normal';
-  try{ var dk0=localStorage.getItem('tx_danmaku_diff_v1'); if(dk0&&DIFFS[dk0]) diffKey=dk0; }catch(e){}
+  try{ var dk0=S.load('tx_danmaku_diff_v1',null); if(dk0&&DIFFS[dk0]) diffKey=dk0; }catch(e){}
   var bests={easy:0,normal:0,hard:0};
   try{
-    DIFF_KEYS.forEach(function(k){ bests[k]=parseInt(localStorage.getItem('tx_danmaku_best_'+k)||'0',10)||0; });
-    var oldBest=parseInt(localStorage.getItem('tx_danmaku_best_v1')||'0',10)||0;
+    DIFF_KEYS.forEach(function(k){ bests[k]=parseInt(S.load('tx_danmaku_best_'+k,'0'),10)||0; });
+    var oldBest=parseInt(S.load('tx_danmaku_best_v1','0'),10)||0;
     if (oldBest>bests.normal) bests.normal=oldBest;
-  }catch(e){}
+  }catch(e){};
   function bestNow(){ return bests[diffKey]||0; }
 
   var BOSSES=[
@@ -85487,7 +85553,7 @@ else init();
     var k=game.diff||diffKey;
     if (game.score>bests[k]){
       bests[k]=Math.round(game.score);
-      try{ localStorage.setItem('tx_danmaku_best_'+k,String(bests[k])); }catch(e){}
+      S.save('tx_danmaku_best_'+k,String(bests[k]));
     }
   }
 
@@ -85980,7 +86046,7 @@ else init();
   function setDiff(k){
     if (!DIFFS[k]) return;
     diffKey=k;
-    try{ localStorage.setItem('tx_danmaku_diff_v1',k); }catch(e){}
+    S.save('tx_danmaku_diff_v1', k);
     renderDiffUI();
   }
   [].slice.call(document.querySelectorAll('.dbtn')).forEach(function(b){
@@ -86076,9 +86142,7 @@ else init();
 })();
 </script>
 </body>
-</html>
-
-</textarea>
+</html></textarea>
 <textarea id="src-sheep" hidden>
 <!DOCTYPE html>
 <html lang="zh-CN">
@@ -87060,8 +87124,7 @@ else init();
 </html>
 
 </textarea>
-<textarea id="src-goldminer" hidden>
-<!DOCTYPE html>
+<textarea id="src-goldminer" hidden><!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -87428,6 +87491,7 @@ else init();
 <script>
 (function(){
   'use strict';
+var S=(function(){function load(key,_d){try{var raw=localStorage.getItem(key);return(raw==null)?_d:JSON.parse(raw);}catch(e){return _d;}}function save(key,v){try{localStorage.setItem(key,JSON.stringify(v));return true;}catch(e){return false;}}function remove(key){try{localStorage.removeItem(key);return true;}catch(e){return false;}}function migrate(oKey,nKey,pick){try{if(localStorage.getItem(nKey)!=null)return false;var old=localStorage.getItem(oKey);if(old==null)return false;var v=pick?pick(old):old;if(v===undefined)return false;localStorage.setItem(nKey,JSON.stringify(v));try{localStorage.removeItem(oKey);}catch(e){}return true;}catch(e){return false;}}return{load:load,save:save,remove:remove,migrate:migrate};})();
   var W=480,H=640;
   var cv=document.getElementById('cv');
   var DPR=Math.min(2,window.devicePixelRatio||1);
@@ -87563,9 +87627,9 @@ else init();
   var save=defaultSave();
   function loadSave(){
     try{
-      var raw=localStorage.getItem(SAVE_KEY);
+      var raw=S.load(SAVE_KEY,null);
       if (raw){
-        var o=JSON.parse(raw);
+        var o=raw;
         if (o&&typeof o==='object'){
           var d=defaultSave();
           Object.keys(d).forEach(function(k){
@@ -87582,14 +87646,14 @@ else init();
         }
       }
       if (!save.best){
-        var legacy=parseInt(localStorage.getItem(LEGACY_KEY)||'0',10)||0;
+        var legacy=parseInt(S.load(LEGACY_KEY,'0'),10)||0;
         if (legacy>0) save.best=legacy;
       }
     }catch(e){}
   }
   function persist(){
-    try{ localStorage.setItem(SAVE_KEY,JSON.stringify(save)); }catch(e){}
-    try{ localStorage.setItem(LEGACY_KEY,String(Math.round(save.best||0))); }catch(e){}
+    S.save(SAVE_KEY,save);
+    S.save(LEGACY_KEY,String(Math.round(save.best||0)));
   }
   function saveBest(){
     if (game&&game.wallet>save.best) save.best=Math.round(game.wallet);
@@ -89509,7 +89573,7 @@ else init();
       };
     },
     resetSave:function(){
-      try{ localStorage.removeItem(SAVE_KEY); localStorage.removeItem(LEGACY_KEY); }catch(e){}
+      S.remove(SAVE_KEY); S.remove(LEGACY_KEY);
       save=defaultSave();
       save.campaignWins=0; save.bestLevel=0; save.runs=0;
       best=0; persist(); refreshStart(); renderLevelLine();
@@ -89528,8 +89592,7 @@ else init();
 })();
 </script>
 </body>
-</html>
-</textarea>
+</html></textarea>
 
 <textarea id="src-pianokeys" hidden>
 <!DOCTYPE html>
@@ -93644,8 +93707,7 @@ else init();
 </body>
 </html>
 </textarea>
-<textarea id="src-rainmystery" hidden>
-<!DOCTYPE html>
+<textarea id="src-rainmystery" hidden><!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -93864,6 +93926,28 @@ else init();
 <script>
 (function () {
   'use strict';
+  // 统一存档 util (saveUtil)：统一 localStorage 读写、异常兜底
+  var S = (function () {
+    function load(key, _d) {
+      try { var raw = localStorage.getItem(key); return (raw == null) ? _d : JSON.parse(raw); }
+      catch (e) { return _d; }
+    }
+    function save(key, v) {
+      try { localStorage.setItem(key, JSON.stringify(v)); return true; }
+      catch (e) { return false; }
+    }
+    function migrate(oKey, nKey, pick) {
+      try {
+        if (localStorage.getItem(nKey) != null) return false;
+        var old = localStorage.getItem(oKey); if (old == null) return false;
+        var v = pick ? pick(old) : old; if (v === undefined) return false;
+        localStorage.setItem(nKey, JSON.stringify(v));
+        try { localStorage.removeItem(oKey); } catch (e) {}
+        return true;
+      } catch (e) { return false; }
+    }
+    return { load: load, save: save, migrate: migrate };
+  })();
 
   var SAVE_KEY = 'rain_case_v2';
   var STATS_KEY = 'rain_stats_v1';
@@ -94360,7 +94444,7 @@ else init();
   }
   function loadStats() {
     try {
-      var d = JSON.parse(localStorage.getItem(STATS_KEY) || 'null');
+      var d = S.load(STATS_KEY, null);
       if (!d || typeof d !== 'object') return defaultStats();
       var base = defaultStats();
       if (d.best && d.best.standard) base.best.standard = d.best.standard;
@@ -94372,9 +94456,9 @@ else init();
       return base;
     } catch (e) { return defaultStats(); }
   }
-  function saveStats() { try { localStorage.setItem(STATS_KEY, JSON.stringify(STATS)); } catch (e) {} }
+  function saveStats() { S.save(STATS_KEY, STATS); }
 
-  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(ST)); } catch (e) {} }
+  function save() { S.save(SAVE_KEY, ST); }
   var saveT = 0;
   function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 180); }
 
@@ -94401,7 +94485,7 @@ else init();
 
   function loadSave() {
     try {
-      var d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+      var d = S.load(SAVE_KEY, null);
       if (!d || !Array.isArray(d.cs) || d.cs.length !== CASES.length) return false;
       ST = {
         idx: clamp(typeof d.idx === 'number' ? d.idx : 0, 0, CASES.length - 1),
@@ -96030,8 +96114,7 @@ else init();
 })();
 </script>
 </body>
-</html>
-</textarea>
+</html></textarea>
 
 <textarea id="src-sudoku" hidden>
 <!DOCTYPE html>
@@ -110300,6 +110383,28 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
 <script>
 (function () {
   'use strict';
+  // 统一存档 util (saveUtil)：统一 localStorage 读写、异常兜底
+  var S = (function () {
+    function load(key, _d) {
+      try { var raw = localStorage.getItem(key); return (raw == null) ? _d : JSON.parse(raw); }
+      catch (e) { return _d; }
+    }
+    function save(key, v) {
+      try { localStorage.setItem(key, JSON.stringify(v)); return true; }
+      catch (e) { return false; }
+    }
+    function migrate(oKey, nKey, pick) {
+      try {
+        if (localStorage.getItem(nKey) != null) return false;
+        var old = localStorage.getItem(oKey); if (old == null) return false;
+        var v = pick ? pick(old) : old; if (v === undefined) return false;
+        localStorage.setItem(nKey, JSON.stringify(v));
+        try { localStorage.removeItem(oKey); } catch (e) {}
+        return true;
+      } catch (e) { return false; }
+    }
+    return { load: load, save: save, migrate: migrate };
+  })();
 
   var BEST_PREFIX = 'tx_whack_best_v2_';
   var OLD_BEST_KEY = 'tx_whack_best_v1';
@@ -110349,7 +110454,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
   var level = 1;
 
   function readInt(k) {
-    try { return parseInt(localStorage.getItem(k) || '0', 10) || 0; } catch (e) { return 0; }
+    return parseInt(S.load(k, '0'), 10) || 0;
   }
   (function loadBests() {
     for (var k in MODES) bests[k] = readInt(BEST_PREFIX + k);
@@ -110357,7 +110462,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
   })();
 
   function saveBest(k, v) {
-    try { localStorage.setItem(BEST_PREFIX + k, String(v)); } catch (e) {}
+    S.save(BEST_PREFIX + k, String(v));
   }
 
   function rand(a, b) { return a + Math.random() * (b - a); }
@@ -110510,7 +110615,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
     h.el.classList.remove('up');
     h.el.classList.remove('mole-hole', 'gold', 'bomb-hole', 'armor', 'king', 'crack');
     h.until = 0;
-    if (escaped &amp;&amp; wasMole) {
+    if (escaped && wasMole) {
       combo = 0;
       if (modeKey === 'survival') {
         lives = Math.max(0, lives - 1);
@@ -110540,7 +110645,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
   }
 
   function maybeFever() {
-    if (combo > 0 &amp;&amp; combo % 8 === 0) {
+    if (combo > 0 && combo % 8 === 0) {
       feverUntil = elapsed + 5500;
       feverActive = true;
       boardEl.classList.add('fever');
@@ -110568,7 +110673,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
       shakeBoard(320);
       down(h, false);
       hud();
-      if (cfg.time > 0 &amp;&amp; elapsed >= cfg.time) finish('时间到');
+      if (cfg.time > 0 && elapsed >= cfg.time) finish('时间到');
       return;
     }
 
@@ -110612,8 +110717,8 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
     down(h, false);
     maybeFever();
     hud();
-    if (cfg.time > 0 &amp;&amp; elapsed >= cfg.time) finish('时间到');
-    else if (modeKey === 'survival' &amp;&amp; lives <= 0) finish('生命耗尽');
+    if (cfg.time > 0 && elapsed >= cfg.time) finish('时间到');
+    else if (modeKey === 'survival' && lives <= 0) finish('生命耗尽');
   }
 
   function pickType() {
@@ -110635,7 +110740,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
     for (j = 0; j < bag.length; j++) {
       r -= bag[j][1];
       if (r <= 0) {
-        if (bag[j][0] === 'king' &amp;&amp; kingActive) return 'gold';
+        if (bag[j][0] === 'king' && kingActive) return 'gold';
         return bag[j][0];
       }
     }
@@ -110645,7 +110750,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
   function spawn() {
     var free = [];
     for (var i = 0; i < holes.length; i++) {
-      if (!holes[i].type &amp;&amp; i !== lastHole) free.push(i);
+      if (!holes[i].type && i !== lastHole) free.push(i);
     }
     if (!free.length) {
       for (var j = 0; j < holes.length; j++) if (!holes[j].type) free.push(j);
@@ -110664,7 +110769,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
     if (!lastTs) lastTs = ts;
     var dt = Math.min(60, Math.max(0, ts - lastTs));
     lastTs = ts;
-    if (running &amp;&amp; !paused) {
+    if (running && !paused) {
       elapsed += dt;
       feverActive = elapsed < feverUntil;
 
@@ -110684,10 +110789,10 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
       }
       for (var k = 0; k < holes.length; k++) {
         var h = holes[k];
-        if (h.type &amp;&amp; elapsed >= h.until) down(h, true);
+        if (h.type && elapsed >= h.until) down(h, true);
       }
       hud();
-      if (cfg.time > 0 &amp;&amp; elapsed >= cfg.time) { finish('时间到'); return; }
+      if (cfg.time > 0 && elapsed >= cfg.time) { finish('时间到'); return; }
     }
     raf = requestAnimationFrame(loop);
   }
@@ -110714,7 +110819,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
   }
 
   function start(mode) {
-    if (mode &amp;&amp; MODES[mode]) modeKey = mode;
+    if (mode && MODES[mode]) modeKey = mode;
     cfg = MODES[modeKey];
     clearBoard();
     resetHud();
@@ -110745,7 +110850,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
     var acc = clicks ? Math.round(hits / clicks * 100) : 0;
     ovKicker.textContent = cfg.name + ' · ' + (reason || '时间到');
     ovTitle.textContent = score + ' 分';
-    ovText.textContent = isBest &amp;&amp; score > 0
+    ovText.textContent = isBest && score > 0
       ? '新纪录，这局手感很稳。'
       : (modeKey === 'survival' ? '再撑一轮，先护住生命再谈连击。' : '再来一局，试试把连击拉到 8 次进狂热。');
     ovGrid.style.display = 'grid';
@@ -110836,14 +110941,14 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
       togglePause();
       return;
     }
-    if (e.key >= '1' &amp;&amp; e.key <= '9') {
+    if (e.key >= '1' && e.key <= '9') {
       e.preventDefault();
       whack(parseInt(e.key, 10) - 1);
     }
   });
 
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden &amp;&amp; running &amp;&amp; !paused) togglePause();
+    if (document.hidden && running && !paused) togglePause();
   });
 
   refreshModeBests();
@@ -110852,8 +110957,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
 })();
 </script>
 </body>
-</html>
-</textarea>
+</html></textarea>
 <textarea id="src-pong" hidden><!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -113451,6 +113555,19 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
 (function () {
   'use strict';
 
+  /* rAF-throttled interval：电池友好，页面隐藏时自动暂停；fn 至少每 ms 触发一次。返回 {stop} 句柄，用 stopRaf 停止。 */
+  function rafInterval(fn, ms){
+    var ok = true, last = 0;
+    function loop(ts){
+      if(!ok) return;
+      if(ts - last >= ms){ last = ts; fn(); }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+    return { stop: function(){ ok = false; } };
+  }
+  function stopRaf(h){ if(h && typeof h.stop === 'function') h.stop(); }
+
   var DIFFS = {
     mini: { rows: 6, cols: 6, mines: 5, cell: 42 },
     beginner: { rows: 9, cols: 9, mines: 10, cell: 34 },
@@ -113521,7 +113638,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
   }
 
   function inBounds(r, c) {
-    return r >= 0 &amp;&amp; r < state.rows &amp;&amp; c >= 0 &amp;&amp; c < state.cols;
+    return r >= 0 && r < state.rows && c >= 0 && c < state.cols;
   }
 
   function wrapIndex(v, max) {
@@ -113534,7 +113651,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
     var dr, dc, nr, nc;
     for (dr = -1; dr <= 1; dr++) {
       for (dc = -1; dc <= 1; dc++) {
-        if (dr === 0 &amp;&amp; dc === 0) { continue; }
+        if (dr === 0 && dc === 0) { continue; }
         nr = d.r + dr;
         nc = d.c + dc;
         if (state.mode === 'wrap') {
@@ -113584,14 +113701,14 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
 
   function stopTimer() {
     if (state.timerId !== null) {
-      clearInterval(state.timerId);
+      stopRaf(state.timerId);
       state.timerId = null;
     }
   }
 
   function startTimer() {
     if (state.timerId !== null) { return; }
-    state.timerId = setInterval(function () {
+    state.timerId = rafInterval(function () {
       state.seconds++;
       if (state.mode === 'timed') {
         state.timeLeft = Math.max(0, state.timeLeft - 1);
@@ -113697,7 +113814,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
       dr = Math.min(dr, state.rows - dr);
       dc = Math.min(dc, state.cols - dc);
     }
-    return dr <= 1 &amp;&amp; dc <= 1;
+    return dr <= 1 && dc <= 1;
   }
 
   function placeMines(safeR, safeC) {
@@ -113745,7 +113862,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
         var i;
         for (i = 0; i < nbs.length; i++) {
           var nb = nbs[i];
-          if (!nb.revealed &amp;&amp; !nb.flagged &amp;&amp; !nb.mine) {
+          if (!nb.revealed && !nb.flagged && !nb.mine) {
             stack.push([nb.r, nb.c]);
           }
         }
@@ -113769,7 +113886,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
       for (c = 0; c < state.cols; c++) {
         var d = state.board[r][c];
         if (d.mine) {
-          if (!d.revealed &amp;&amp; !d.flagged) {
+          if (!d.revealed && !d.flagged) {
             d.revealed = true;
             updateCell(d);
           }
@@ -113795,7 +113912,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
     for (r = 0; r < state.rows; r++) {
       for (c = 0; c < state.cols; c++) {
         var d = state.board[r][c];
-        if (d.mine &amp;&amp; !d.flagged) {
+        if (d.mine && !d.flagged) {
           if (state.mode === 'noflag') {
             d.revealed = true;
           } else {
@@ -113850,7 +113967,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
     if (flags !== d.adj) { return; }
     for (i = 0; i < nbs.length; i++) {
       var nb = nbs[i];
-      if (!nb.revealed &amp;&amp; !nb.flagged) {
+      if (!nb.revealed && !nb.flagged) {
         primaryClick(nb);
         if (state.over) { return; }
       }
@@ -113969,7 +114086,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
     if (e.repeat) { return; }
     var k = e.key;
     var modeKeys = ['classic', 'wrap', 'timed', 'noflag'];
-    if (k >= '1' &amp;&amp; k <= '4') {
+    if (k >= '1' && k <= '4') {
       state.mode = modeKeys[parseInt(k, 10) - 1];
       buildBoard(state.diff);
       e.preventDefault();
@@ -114000,18 +114117,18 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
       };
     },
     build: function (d, m) {
-      if (m &amp;&amp; MODES[m]) { state.mode = m; }
+      if (m && MODES[m]) { state.mode = m; }
       buildBoard(d || 'beginner');
       return this.info();
     },
     click: function (r, c) {
       var row = state.board[r];
-      if (row &amp;&amp; row[c]) { primaryClick(row[c]); }
+      if (row && row[c]) { primaryClick(row[c]); }
       return this.info();
     },
     flag: function (r, c) {
       var row = state.board[r];
-      if (row &amp;&amp; row[c]) { toggleFlag(row[c]); }
+      if (row && row[c]) { toggleFlag(row[c]); }
       return this.info();
     },
     tick: function (n) {
@@ -114034,13 +114151,13 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
     },
     neighbors: function (r, c) {
       var row = state.board[r];
-      var d = row &amp;&amp; row[c];
+      var d = row && row[c];
       if (!d) { return []; }
       return neighbors(d).map(function (n) { return [n.r, n.c]; });
     },
     cell: function (r, c) {
       var row = state.board[r];
-      var d = row &amp;&amp; row[c];
+      var d = row && row[c];
       if (!d) { return null; }
       return { r: d.r, c: d.c, mine: d.mine, adj: d.adj, revealed: d.revealed, flagged: d.flagged };
     },
@@ -114980,8 +115097,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
 </body>
 </html>
 </textarea>
-<textarea id="src-huarong" hidden>
-<!DOCTYPE html>
+<textarea id="src-huarong" hidden><!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -115288,6 +115404,19 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
 (function () {
   'use strict';
 
+  /* rAF-throttled interval：电池友好，页面隐藏时自动暂停；fn 至少每 ms 触发一次。返回 {stop} 句柄，用 stopRaf 停止。 */
+  function rafInterval(fn, ms){
+    var ok = true, last = 0;
+    function loop(ts){
+      if(!ok) return;
+      if(ts - last >= ms){ last = ts; fn(); }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+    return { stop: function(){ ok = false; } };
+  }
+  function stopRaf(h){ if(h && typeof h.stop === 'function') h.stop(); }
+
   var boardEl = document.getElementById('board');
   var winEl = document.getElementById('win');
   var movesEl = document.getElementById('moves');
@@ -115343,7 +115472,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
   function loadBest() {
     try {
       var v = JSON.parse(localStorage.getItem(BEST_KEY) || '{}');
-      return (v &amp;&amp; typeof v === 'object') ? v : {};
+      return (v && typeof v === 'object') ? v : {};
     } catch (e) { return {}; }
   }
   function saveBest(v) {
@@ -115352,7 +115481,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
   function pruneBest(b) {
     var keep = 'daily-' + dailySeed();
     for (var k in b) {
-      if (k.indexOf('daily-') === 0 &amp;&amp; k !== keep) delete b[k];
+      if (k.indexOf('daily-') === 0 && k !== keep) delete b[k];
     }
     return b;
   }
@@ -115373,7 +115502,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
   function loadAch() {
     try {
       var v = JSON.parse(localStorage.getItem(ACH_KEY) || '{}');
-      return (v &amp;&amp; typeof v === 'object') ? v : {};
+      return (v && typeof v === 'object') ? v : {};
     } catch (e) { return {}; }
   }
   function saveAch() {
@@ -115633,7 +115762,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
     var key = bestKey();
     var best = loadBest();
     var rec = best[key];
-    var isBest = !rec || moves < rec.moves || (moves === rec.moves &amp;&amp; elapsed < rec.time);
+    var isBest = !rec || moves < rec.moves || (moves === rec.moves && elapsed < rec.time);
     if (isBest) {
       best[key] = { moves: moves, time: elapsed };
       saveBest(pruneBest(best));
@@ -115649,9 +115778,9 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
     else if (N === 3) unlockAch('three');
     else if (N === 4) unlockAch('four');
     else if (N === 5) unlockAch('five');
-    if (!hintUsed &amp;&amp; N >= 4) unlockAch('hintless');
+    if (!hintUsed && N >= 4) unlockAch('hintless');
     if (rank === 'S') unlockAch('rankS');
-    if (N === 3 &amp;&amp; elapsed <= 30) unlockAch('speed');
+    if (N === 3 && elapsed <= 30) unlockAch('speed');
 
     updateHistoryButtons();
     winEl.classList.add('on');
@@ -115682,14 +115811,14 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
     startedAt = Date.now();
     elapsed = 0;
     timeEl.textContent = '00:00';
-    clearInterval(timerId);
-    timerId = setInterval(function () {
+    stopRaf(timerId);
+    timerId = rafInterval(function () {
       elapsed = (Date.now() - startedAt) / 1000;
       timeEl.textContent = fmt(elapsed);
     }, 250);
   }
   function stopTimer() {
-    clearInterval(timerId);
+    stopRaf(timerId);
     timerId = 0;
     if (startedAt) elapsed = (Date.now() - startedAt) / 1000;
   }
@@ -115777,7 +115906,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
   function setSize(n) {
     var isDaily = n === 'daily';
     var newN = isDaily ? 4 : n;
-    if (!isDaily &amp;&amp; !dailyMode &amp;&amp; newN === N) return;
+    if (!isDaily && !dailyMode && newN === N) return;
     dailyMode = isDaily;
     N = newN;
     total = N * N;
@@ -115789,14 +115918,14 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
     var btns = document.querySelectorAll('#sizes button');
     for (var i = 0; i < btns.length; i++) {
       var v = btns[i].dataset.size;
-      var on = isDaily ? v === 'daily' : (!dailyMode &amp;&amp; parseInt(v, 10) === N);
+      var on = isDaily ? v === 'daily' : (!dailyMode && parseInt(v, 10) === N);
       btns[i].classList.toggle('on', on);
     }
   }
 
   function clearTiles() {
     for (var v = 1; v < total; v++) {
-      if (els[v] &amp;&amp; els[v].parentNode) els[v].parentNode.removeChild(els[v]);
+      if (els[v] && els[v].parentNode) els[v].parentNode.removeChild(els[v]);
     }
     els = {};
     var leftovers = boardEl.querySelectorAll('.tile');
@@ -115840,17 +115969,17 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
 
   window.addEventListener('keydown', function (e) {
     var k = e.key, dir = null;
-    if ((e.ctrlKey || e.metaKey) &amp;&amp; (k === 'z' || k === 'Z')) {
+    if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'Z')) {
       e.preventDefault();
       if (e.shiftKey) redo(); else undo();
       return;
     }
-    if ((e.ctrlKey || e.metaKey) &amp;&amp; (k === 'y' || k === 'Y')) {
+    if ((e.ctrlKey || e.metaKey) && (k === 'y' || k === 'Y')) {
       e.preventDefault();
       redo();
       return;
     }
-    if (!e.ctrlKey &amp;&amp; !e.metaKey &amp;&amp; (k === 'h' || k === 'H')) {
+    if (!e.ctrlKey && !e.metaKey && (k === 'h' || k === 'H')) {
       e.preventDefault();
       showHint();
       return;
@@ -115870,7 +115999,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
   var dragMoved = false;
 
   boardEl.addEventListener('pointerdown', function (e) {
-    if (locked || solved || (e.pointerType === 'mouse' &amp;&amp; e.button !== 0)) return;
+    if (locked || solved || (e.pointerType === 'mouse' && e.button !== 0)) return;
     dragStart = { x: e.clientX, y: e.clientY, id: e.pointerId };
     dragMoved = false;
   });
@@ -115881,7 +116010,7 @@ button:focus-visible{outline:2px solid rgba(251,191,36,0.72);outline-offset:2px}
     var dx = e.clientX - dragStart.x;
     var dy = e.clientY - dragStart.y;
     var th = Math.max(16, cellPx * 0.34);
-    if (Math.abs(dx) < th &amp;&amp; Math.abs(dy) < th) return;
+    if (Math.abs(dx) < th && Math.abs(dy) < th) return;
     var dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
     dragStart = { x: e.clientX, y: e.clientY, id: e.pointerId };
     dragMoved = true;
@@ -117555,6 +117684,18 @@ button:focus-visible{outline:2px solid rgba(255,212,121,0.72);outline-offset:2px
 (function () {
   'use strict';
 
+  /* rAF-throttled interval：电池友好，页面隐藏时自动暂停；fn 至少每 ms 触发一次。 */
+  function rafInterval(fn, ms){
+    var ok = true, last = 0;
+    function loop(ts){
+      if(!ok) return;
+      if(ts - last >= ms){ last = ts; fn(); }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+    return { stop: function(){ ok = false; } };
+  }
+
   var STORAGE_KEY = 'nonogram.save.v1';
 
   /* 图案数据：由构建脚本注入，每行 # 为涂色格，. 为空格 */
@@ -117663,7 +117804,7 @@ button:focus-visible{outline:2px solid rgba(255,212,121,0.72);outline-offset:2px
         for (var b2 = 0; b2 < block; b2++) mask[s + b2] = 1;
         var next = s + block;
         if (ci < k - 1) {
-          if (next < n &amp;&amp; line[next] !== 1) rec(ci + 1, next + 1);
+          if (next < n && line[next] !== 1) rec(ci + 1, next + 1);
         } else {
           rec(ci + 1, next);
         }
@@ -117680,7 +117821,7 @@ button:focus-visible{outline:2px solid rgba(255,212,121,0.72);outline-offset:2px
     var changed = true;
     var guard = 0;
     var r, c, i;
-    while (changed &amp;&amp; guard < 4000) {
+    while (changed && guard < 4000) {
       changed = false;
       guard++;
       for (r = 0; r < n; r++) {
@@ -117736,7 +117877,7 @@ button:focus-visible{outline:2px solid rgba(255,212,121,0.72);outline-offset:2px
     for (var i = 0; i < PUZZLES.length; i++) {
       var p = PUZZLES[i];
       var res = solveByLogic(p.size, p.clues);
-      var ok = res.solved &amp;&amp; !res.contradiction;
+      var ok = res.solved && !res.contradiction;
       if (ok) {
         for (var j = 0; j < p.solution.length; j++) {
           if ((res.state[j] === 1) !== (p.solution[j] === 1)) { ok = false; break; }
@@ -117877,12 +118018,12 @@ button:focus-visible{outline:2px solid rgba(255,212,121,0.72);outline-offset:2px
     var v = S.cells[idx];
     var sol = S.puzzle.solution[idx];
     var cls = 'cell';
-    if (c % 5 === 4 &amp;&amp; c < n - 1) cls += ' sep-r';
-    if (r % 5 === 4 &amp;&amp; r < n - 1) cls += ' sep-b';
+    if (c % 5 === 4 && c < n - 1) cls += ' sep-r';
+    if (r % 5 === 4 && r < n - 1) cls += ' sep-b';
     if (v === 1) cls += ' on';
     if (v === 2) cls += ' x';
-    if (S.errorHint &amp;&amp; ((v === 1 &amp;&amp; sol === 0) || (v === 2 &amp;&amp; sol === 1))) cls += ' wrong';
-    if (S.cursorR === r &amp;&amp; S.cursorC === c) cls += ' cursor';
+    if (S.errorHint && ((v === 1 && sol === 0) || (v === 2 && sol === 1))) cls += ' wrong';
+    if (S.cursorR === r && S.cursorC === c) cls += ' cursor';
     return cls;
   }
 
@@ -117927,8 +118068,8 @@ button:focus-visible{outline:2px solid rgba(255,212,121,0.72);outline-offset:2px
     for (var i = 0; i < S.cells.length; i++) {
       if (S.cells[i] === 1) filled++;
       if (S.errorHint) {
-        if (S.cells[i] === 1 &amp;&amp; sol[i] === 0) wrong++;
-        else if (S.cells[i] === 2 &amp;&amp; sol[i] === 1) wrong++;
+        if (S.cells[i] === 1 && sol[i] === 0) wrong++;
+        else if (S.cells[i] === 2 && sol[i] === 1) wrong++;
       }
     }
     fillLabel.textContent = filled + ' / ' + p.total;
@@ -117975,7 +118116,7 @@ button:focus-visible{outline:2px solid rgba(255,212,121,0.72);outline-offset:2px
       fs = Math.max(9, Math.min(20, Math.round(cs * 0.42)));
       clw = Math.max(28, maxR * (fs + 4) + 12);
       clh = Math.max(28, maxC * (fs + 3) + 10);
-      if (clw + n * cs <= availW &amp;&amp; clh + n * cs <= availH) break;
+      if (clw + n * cs <= availW && clh + n * cs <= availH) break;
     }
     if (cs < 13) cs = 13;
     board.style.setProperty('--cs', cs + 'px');
@@ -118031,9 +118172,9 @@ button:focus-visible{outline:2px solid rgba(255,212,121,0.72);outline-offset:2px
       data = null;
     }
     if (!data || typeof data !== 'object') return null;
-    if (data.progress &amp;&amp; typeof data.progress === 'object') S.progress = data.progress;
-    if (data.done &amp;&amp; typeof data.done === 'object') S.done = data.done;
-    if (data.lastBySize &amp;&amp; typeof data.lastBySize === 'object') S.lastBySize = data.lastBySize;
+    if (data.progress && typeof data.progress === 'object') S.progress = data.progress;
+    if (data.done && typeof data.done === 'object') S.done = data.done;
+    if (data.lastBySize && typeof data.lastBySize === 'object') S.lastBySize = data.lastBySize;
     if (typeof data.errorHint === 'boolean') S.errorHint = data.errorHint;
     if (data.brush === 'mark' || data.brush === 'fill') S.brush = data.brush;
     return data;
@@ -118043,11 +118184,11 @@ button:focus-visible{outline:2px solid rgba(255,212,121,0.72);outline-offset:2px
     var n = p.size;
     var arr = new Uint8Array(n * n);
     var ok = false;
-    if (saved &amp;&amp; typeof saved.c === 'string' &amp;&amp; saved.c.length === n * n) {
+    if (saved && typeof saved.c === 'string' && saved.c.length === n * n) {
       ok = true;
       for (var i = 0; i < arr.length; i++) {
         var ch = saved.c.charAt(i);
-        if (ch !== '0' &amp;&amp; ch !== '1' &amp;&amp; ch !== '2') { ok = false; break; }
+        if (ch !== '0' && ch !== '1' && ch !== '2') { ok = false; break; }
         arr[i] = ch === '1' ? 1 : (ch === '2' ? 2 : 0);
       }
     }
@@ -118072,7 +118213,7 @@ button:focus-visible{outline:2px solid rgba(255,212,121,0.72);outline-offset:2px
     var cells = restoreCells(p, saved);
     if (cells) {
       S.cells = cells;
-      S.elapsed = typeof saved.e === 'number' &amp;&amp; saved.e >= 0 ? saved.e : 0;
+      S.elapsed = typeof saved.e === 'number' && saved.e >= 0 ? saved.e : 0;
     } else {
       S.cells = new Uint8Array(p.size * p.size);
       S.elapsed = 0;
@@ -118086,7 +118227,7 @@ button:focus-visible{outline:2px solid rgba(255,212,121,0.72);outline-offset:2px
     updateAllCells();
     updateStats();
     updateChrome();
-    if (S.solved &amp;&amp; !S.done[p.id]) S.done[p.id] = Math.max(1, Math.round(S.elapsed));
+    if (S.solved && !S.done[p.id]) S.done[p.id] = Math.max(1, Math.round(S.elapsed));
   }
 
   function loadPuzzle(id) {
@@ -118207,7 +118348,7 @@ button:focus-visible{outline:2px solid rgba(255,212,121,0.72);outline-offset:2px
     if (r > n - 1) r = n - 1;
     if (c < 0) c = 0;
     if (c > n - 1) c = n - 1;
-    if (r === S.cursorR &amp;&amp; c === S.cursorC) return;
+    if (r === S.cursorR && c === S.cursorC) return;
     var oldR = S.cursorR;
     var oldC = S.cursorC;
     S.cursorR = r;
@@ -118236,11 +118377,11 @@ button:focus-visible{outline:2px solid rgba(255,212,121,0.72);outline-offset:2px
     var target = 0;
     var i;
     for (i = 0; i < sol.length; i++) {
-      if (sol[i] === 1 &amp;&amp; S.cells[i] !== 1) { idx = i; target = 1; break; }
+      if (sol[i] === 1 && S.cells[i] !== 1) { idx = i; target = 1; break; }
     }
     if (idx < 0) {
       for (i = 0; i < sol.length; i++) {
-        if (sol[i] === 0 &amp;&amp; S.cells[i] !== 2) { idx = i; target = 2; break; }
+        if (sol[i] === 0 && S.cells[i] !== 2) { idx = i; target = 2; break; }
       }
     }
     if (idx < 0) return;
@@ -118279,7 +118420,7 @@ button:focus-visible{outline:2px solid rgba(255,212,121,0.72);outline-offset:2px
     /* 收尾：把确定是空格的格子补上叉，棋盘看起来更完整 */
     var sol = S.puzzle.solution;
     for (var i = 0; i < sol.length; i++) {
-      if (sol[i] === 0 &amp;&amp; S.cells[i] === 0) S.cells[i] = 2;
+      if (sol[i] === 0 && S.cells[i] === 0) S.cells[i] = 2;
     }
     updateAllCells();
     updateStats();
@@ -118319,7 +118460,7 @@ button:focus-visible{outline:2px solid rgba(255,212,121,0.72);outline-offset:2px
 
   function onPointerDown(e) {
     if (!S.puzzle || S.solved || S.overlayOpen) return;
-    var cell = e.target &amp;&amp; e.target.closest ? e.target.closest('.cell') : null;
+    var cell = e.target && e.target.closest ? e.target.closest('.cell') : null;
     if (!cell || !board.contains(cell)) return;
 
     var r = parseInt(cell.getAttribute('data-r'), 10);
@@ -118346,10 +118487,10 @@ button:focus-visible{outline:2px solid rgba(255,212,121,0.72);outline-offset:2px
   function onPointerMove(e) {
     if (!S.drag) return;
     var el = document.elementFromPoint(e.clientX, e.clientY);
-    if (el &amp;&amp; el.classList &amp;&amp; el.classList.contains('cell') &amp;&amp; board.contains(el)) {
+    if (el && el.classList && el.classList.contains('cell') && board.contains(el)) {
       var r = parseInt(el.getAttribute('data-r'), 10);
       var c = parseInt(el.getAttribute('data-c'), 10);
-      if (!isNaN(r) &amp;&amp; !isNaN(c)) applyDrag(r, c);
+      if (!isNaN(r) && !isNaN(c)) applyDrag(r, c);
     }
     if (e.cancelable) e.preventDefault();
   }
@@ -118360,7 +118501,7 @@ button:focus-visible{outline:2px solid rgba(255,212,121,0.72);outline-offset:2px
     window.removeEventListener('pointercancel', onPointerUp);
     var d = S.drag;
     S.drag = null;
-    if (d &amp;&amp; d.cells.length) commitStroke(d.cells);
+    if (d && d.cells.length) commitStroke(d.cells);
     else updateStats();
   }
 
@@ -118383,11 +118524,11 @@ button:focus-visible{outline:2px solid rgba(255,212,121,0.72);outline-offset:2px
 
   document.addEventListener('keydown', function (e) {
     if (!S.puzzle) return;
-    var tag = (e.target &amp;&amp; e.target.tagName) || '';
+    var tag = (e.target && e.target.tagName) || '';
     var typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
     if (typing) return;
 
-    if ((e.ctrlKey || e.metaKey) &amp;&amp; String(e.key).toLowerCase() === 'z') {
+    if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'z') {
       e.preventDefault();
       undo();
       return;
@@ -118469,10 +118610,10 @@ button:focus-visible{outline:2px solid rgba(255,212,121,0.72);outline-offset:2px
         if (size === S.sizeGroup) { if (this.blur) this.blur(); return; }
         var target = null;
         var lastId = S.lastBySize[size];
-        if (lastId &amp;&amp; BY_ID[lastId] &amp;&amp; BY_ID[lastId].size === size) target = BY_ID[lastId];
+        if (lastId && BY_ID[lastId] && BY_ID[lastId].size === size) target = BY_ID[lastId];
         if (!target) {
           for (var k = 0; k < PUZZLES.length; k++) {
-            if (PUZZLES[k].size === size &amp;&amp; !S.done[PUZZLES[k].id]) { target = PUZZLES[k]; break; }
+            if (PUZZLES[k].size === size && !S.done[PUZZLES[k].id]) { target = PUZZLES[k]; break; }
           }
         }
         if (!target) {
@@ -118509,7 +118650,7 @@ button:focus-visible{outline:2px solid rgba(255,212,121,0.72);outline-offset:2px
     });
 
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden &amp;&amp; S.running) S.elapsed = Math.max(0, Date.now() - S.startAt);
+      if (document.hidden && S.running) S.elapsed = Math.max(0, Date.now() - S.startAt);
       save();
     });
   }
@@ -118530,14 +118671,14 @@ button:focus-visible{outline:2px solid rgba(255,212,121,0.72);outline-offset:2px
     preparePuzzles();
     var saved = loadSave();
     var startId = '';
-    if (saved &amp;&amp; typeof saved.current === 'string' &amp;&amp; BY_ID[saved.current]) startId = saved.current;
+    if (saved && typeof saved.current === 'string' && BY_ID[saved.current]) startId = saved.current;
     if (!startId) startId = PUZZLES[0].id;
     var p = BY_ID[startId];
     S.sizeGroup = p.size;
     applyProgress(p, S.progress[p.id]);
     S.lastBySize[p.size] = p.id;
     bindUI();
-    setInterval(tick, 250);
+    rafInterval(tick, 250);
     updateStats();
     updateChrome();
     fitBoard();
@@ -118734,6 +118875,42 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
 (function(){
   'use strict';
 
+  // 统一存档 util (saveUtil)：统一 localStorage 读写、异常兜底
+  var S = (function () {
+    function load(key, _d) {
+      try { var raw = localStorage.getItem(key); return (raw == null) ? _d : JSON.parse(raw); }
+      catch (e) { return _d; }
+    }
+    function save(key, v) {
+      try { localStorage.setItem(key, JSON.stringify(v)); return true; }
+      catch (e) { return false; }
+    }
+    function migrate(oKey, nKey, pick) {
+      try {
+        if (localStorage.getItem(nKey) != null) return false;
+        var old = localStorage.getItem(oKey); if (old == null) return false;
+        var v = pick ? pick(old) : old; if (v === undefined) return false;
+        localStorage.setItem(nKey, JSON.stringify(v));
+        try { localStorage.removeItem(oKey); } catch (e) {}
+        return true;
+      } catch (e) { return false; }
+    }
+    return { load: load, save: save, migrate: migrate };
+  })();
+
+  /* rAF-throttled interval：电池友好，页面隐藏时自动暂停；fn 至少每 ms 触发一次。返回 {stop} 句柄，用 stopRaf 停止。 */
+  function rafInterval(fn, ms){
+    var ok = true, last = 0;
+    function loop(ts){
+      if(!ok) return;
+      if(ts - last >= ms){ last = ts; fn(); }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+    return { stop: function(){ ok = false; } };
+  }
+  function stopRaf(h){ if(h && typeof h.stop === 'function') h.stop(); }
+
   var CFG = {
     easy:   { c: 8,  r: 7,  n: 13 },
     medium: { c: 10, r: 9,  n: 20 },
@@ -118789,7 +118966,7 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
           for (var k = 0; k < list.length; k++){
             if (k === i || k === j) continue;
             var p = list[k];
-            if (p.x === a.x &amp;&amp; p.y > lo &amp;&amp; p.y < hi){ ok = false; break; }
+            if (p.x === a.x && p.y > lo && p.y < hi){ ok = false; break; }
           }
           if (ok) edges.push({ a: i, b: j, dir: 'v', x: a.x, y1: lo, y2: hi });
         } else if (a.y === b.y){
@@ -118799,7 +118976,7 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
           for (var k2 = 0; k2 < list.length; k2++){
             if (k2 === i || k2 === j) continue;
             var p2 = list[k2];
-            if (p2.y === a.y &amp;&amp; p2.x > lo2 &amp;&amp; p2.x < hi2){ ok2 = false; break; }
+            if (p2.y === a.y && p2.x > lo2 && p2.x < hi2){ ok2 = false; break; }
           }
           if (ok2) edges.push({ a: i, b: j, dir: 'h', y: a.y, x1: lo2, x2: hi2 });
         }
@@ -118812,13 +118989,13 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
     if (e1.dir === e2.dir) return false;
     var h = e1.dir === 'h' ? e1 : e2;
     var v = e1.dir === 'v' ? e1 : e2;
-    return v.x > h.x1 &amp;&amp; v.x < h.x2 &amp;&amp; h.y > v.y1 &amp;&amp; h.y < v.y2;
+    return v.x > h.x1 && v.x < h.x2 && h.y > v.y1 && h.y < v.y2;
   }
 
   function generate(cfg){
     for (var attempt = 0; attempt < 600; attempt++){
       var seen = {}, list = [], guard = 0;
-      while (list.length < cfg.n &amp;&amp; guard++ < 2000){
+      while (list.length < cfg.n && guard++ < 2000){
         var x = (Math.random() * cfg.c) | 0;
         var y = (Math.random() * cfg.r) | 0;
         var k = y * cfg.c + x;
@@ -118877,7 +119054,7 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
       var total = 0;
       for (var di = 0; di < deg.length; di++) total += deg[di];
       var extra = shuffle(edges.slice());
-      for (var xi = 0; xi < extra.length &amp;&amp; total < target; xi++){
+      for (var xi = 0; xi < extra.length && total < target; xi++){
         var ex = extra[xi];
         if (deg[ex.a] >= 8 || deg[ex.b] >= 8) continue;
         var have = edgeCount[keyOf(ex.a, ex.b)] || 0;
@@ -118897,11 +119074,11 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
     }
     // 兜底：蛇形单路径，保证一定有解
     var grid = [], rowIdx = 0;
-    for (var gy = 0; gy < cfg.r &amp;&amp; grid.length < cfg.n; gy += 2){
+    for (var gy = 0; gy < cfg.r && grid.length < cfg.n; gy += 2){
       var xs = [];
       for (var gx = 0; gx < cfg.c; gx += 2) xs.push(gx);
       if (rowIdx % 2) xs.reverse();
-      for (var xi = 0; xi < xs.length &amp;&amp; grid.length < cfg.n; xi++) grid.push({ x: xs[xi], y: gy });
+      for (var xi = 0; xi < xs.length && grid.length < cfg.n; xi++) grid.push({ x: xs[xi], y: gy });
       rowIdx++;
     }
     var gd = new Array(grid.length).fill(0);
@@ -118910,11 +119087,10 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
   }
 
   function loadBest(){
-    try { return JSON.parse(localStorage.getItem(BEST_KEY) || '{}') || {}; }
-    catch (e){ return {}; }
+    return S.load(BEST_KEY, {}) || {};
   }
   function saveBest(o){
-    try { localStorage.setItem(BEST_KEY, JSON.stringify(o)); } catch (e){}
+    S.save(BEST_KEY, o);
   }
   function fmt(t){
     return t == null ? '—' : (Math.round(t * 10) / 10).toFixed(1) + 's';
@@ -118931,7 +119107,7 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
     started = false;
     startAt = 0;
     elapsed = 0;
-    if (timer){ clearInterval(timer); timer = null; }
+    if (timer){ stopRaf(timer); timer = null; }
     winEl.hidden = true;
     elTime.textContent = '0.0s';
     elProg.textContent = '0/' + islands.length;
@@ -118970,12 +119146,12 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
 
   function alignedClear(a, b){
     var A = islands[a], B = islands[b];
-    if (A.x !== B.x &amp;&amp; A.y !== B.y) return false;
+    if (A.x !== B.x && A.y !== B.y) return false;
     var dx = Math.sign(B.x - A.x), dy = Math.sign(B.y - A.y);
     var x = A.x + dx, y = A.y + dy;
     while (x !== B.x || y !== B.y){
       for (var i = 0; i < islands.length; i++){
-        if (islands[i].x === x &amp;&amp; islands[i].y === y) return false;
+        if (islands[i].x === x && islands[i].y === y) return false;
       }
       x += dx; y += dy;
     }
@@ -119017,7 +119193,7 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
     var html = '';
 
     // 选中岛的可行方向提示
-    if (selected >= 0 &amp;&amp; !finished){
+    if (selected >= 0 && !finished){
       for (var i = 0; i < islands.length; i++){
         if (i === selected) continue;
         if (!alignedClear(selected, i)) continue;
@@ -119067,7 +119243,7 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
     if (started || finished) return;
     started = true;
     startAt = performance.now();
-    timer = setInterval(function(){
+    timer = rafInterval(function(){
       elapsed = (performance.now() - startAt) / 1000;
       elTime.textContent = elapsed.toFixed(1) + 's';
     }, 100);
@@ -119097,7 +119273,7 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
     var k = keyOf(a, b);
     var now = user[k] || 0;
     var next = now === 0 ? 1 : now === 1 ? 2 : 0;
-    if (next > 0 &amp;&amp; bridgeCrosses(a, b)){
+    if (next > 0 && bridgeCrosses(a, b)){
       setMsg('这座桥会和已有的桥交叉，换个方向试试。', 'warn');
       render();
       return;
@@ -119137,7 +119313,7 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
       if (deg[i] > numbers[i]) over++;
     }
     var conn = connected();
-    if (!bad &amp;&amp; conn){
+    if (!bad && conn){
       win();
       return;
     }
@@ -119153,7 +119329,7 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
 
   function win(){
     finished = true;
-    if (timer){ clearInterval(timer); timer = null; }
+    if (timer){ stopRaf(timer); timer = null; }
     elapsed = started ? (performance.now() - startAt) / 1000 : 0;
     elTime.textContent = elapsed.toFixed(1) + 's';
     var bests = loadBest();
@@ -119219,8 +119395,7 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
 })();
 </script>
 </body>
-</html>
-</textarea>
+</html></textarea>
 <textarea id="src-match3" hidden><!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -119507,6 +119682,28 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
 <script>
 (function () {
   'use strict';
+  // 统一存档 util (saveUtil)：统一 localStorage 读写、异常兜底
+  var S = (function () {
+    function load(key, _d) {
+      try { var raw = localStorage.getItem(key); return (raw == null) ? _d : JSON.parse(raw); }
+      catch (e) { return _d; }
+    }
+    function save(key, v) {
+      try { localStorage.setItem(key, JSON.stringify(v)); return true; }
+      catch (e) { return false; }
+    }
+    function migrate(oKey, nKey, pick) {
+      try {
+        if (localStorage.getItem(nKey) != null) return false;
+        var old = localStorage.getItem(oKey); if (old == null) return false;
+        var v = pick ? pick(old) : old; if (v === undefined) return false;
+        localStorage.setItem(nKey, JSON.stringify(v));
+        try { localStorage.removeItem(oKey); } catch (e) {}
+        return true;
+      } catch (e) { return false; }
+    }
+    return { load: load, save: save, migrate: migrate };
+  })();
 
   var ROWS = 8, COLS = 8;
   var SIZE = 640;
@@ -119542,18 +119739,13 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
 
   var STORE_KEY = 'match3_progress_v1';
   var progress = { max: 1, cleared: 0 };
-  try {
-    var rawProgress = localStorage.getItem(STORE_KEY);
-    if (rawProgress) {
-      var pp = JSON.parse(rawProgress);
-      if (pp &amp;&amp; typeof pp === 'object') {
-        progress.max = Math.min(LEVELS.length, Math.max(1, parseInt(pp.max, 10) || 1));
-        progress.cleared = Math.min(LEVELS.length, Math.max(0, parseInt(pp.cleared, 10) || 0));
-      }
-    }
-  } catch (e) { progress = { max: 1, cleared: 0 }; }
+  var pp = S.load(STORE_KEY, null);
+  if (pp && typeof pp === 'object') {
+    progress.max = Math.min(LEVELS.length, Math.max(1, parseInt(pp.max, 10) || 1));
+    progress.cleared = Math.min(LEVELS.length, Math.max(0, parseInt(pp.cleared, 10) || 0));
+  }
   function saveProgress() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(progress)); } catch (e) {}
+    S.save(STORE_KEY, progress);
   }
 
   var canvas = document.getElementById('board');
@@ -119690,7 +119882,7 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
         var g = board[r][c];
         if (!g) { c++; continue; }
         k = c + 1;
-        while (k < COLS &amp;&amp; board[r][k] &amp;&amp; board[r][k].type === g.type) k++;
+        while (k < COLS && board[r][k] && board[r][k].type === g.type) k++;
         if (k - c >= 3) {
           for (var x = c; x < k; x++) out[r + ',' + x] = true;
         }
@@ -119703,7 +119895,7 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
         var g2 = board[r][c];
         if (!g2) { r++; continue; }
         k = r + 1;
-        while (k < ROWS &amp;&amp; board[k][c] &amp;&amp; board[k][c].type === g2.type) k++;
+        while (k < ROWS && board[k][c] && board[k][c].type === g2.type) k++;
         if (k - r >= 3) {
           for (var y = r; y < k; y++) out[y + ',' + c] = true;
         }
@@ -119754,15 +119946,15 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
           do {
             type = randomType();
             guard++;
-          } while (guard < 40 &amp;&amp; (
-            (c >= 2 &amp;&amp; board[r][c - 1].type === type &amp;&amp; board[r][c - 2].type === type) ||
-            (r >= 2 &amp;&amp; board[r - 1][c].type === type &amp;&amp; board[r - 2][c].type === type)
+          } while (guard < 40 && (
+            (c >= 2 && board[r][c - 1].type === type && board[r][c - 2].type === type) ||
+            (r >= 2 && board[r - 1][c].type === type && board[r - 2][c].type === type)
           ));
           board[r][c] = makeGem(type, r, c);
         }
       }
       tries++;
-    } while (tries < 60 &amp;&amp; (!findPossibleMove() || matchCount(findMatches()) > 0));
+    } while (tries < 60 && (!findPossibleMove() || matchCount(findMatches()) > 0));
   }
 
   /* ---------------- level goals / ice ---------------- */
@@ -119910,9 +120102,9 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
     ctx.restore();
 
     // selection ring
-    var isSel = selected &amp;&amp; board[selected.r] &amp;&amp; board[selected.r][selected.c] === g;
-    var isHint = hintPair &amp;&amp; hintPair.some(function (p) {
-      return board[p.r] &amp;&amp; board[p.r][p.c] === g;
+    var isSel = selected && board[selected.r] && board[selected.r][selected.c] === g;
+    var isHint = hintPair && hintPair.some(function (p) {
+      return board[p.r] && board[p.r][p.c] === g;
     });
     if (isSel || isHint) {
       var pulse = 0.55 + 0.45 * Math.sin(t * 0.008);
@@ -120212,7 +120404,7 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
         var gem = board[mr][mc];
         if (!gem) continue;
         collected[gem.type]++;
-        if (ice[mr] &amp;&amp; ice[mr][mc] > 0) {
+        if (ice[mr] && ice[mr][mc] > 0) {
           ice[mr][mc]--;
           iceLeft = Math.max(0, iceLeft - 1);
           iceHits++;
@@ -120269,7 +120461,7 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
             for (var c3 = 0; c3 < COLS; c3++) board[r3][c3].type = types[k++];
           }
           tries++;
-        } while (tries < 120 &amp;&amp; (matchCount(findMatches()) > 0 || !findPossibleMove()));
+        } while (tries < 120 && (matchCount(findMatches()) > 0 || !findPossibleMove()));
 
         if (tries >= 120) {
           buildBoard();
@@ -120426,7 +120618,7 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
     for (var i = 1; i <= LEVELS.length; i++) {
       var cls = '';
       if (i <= progress.cleared || i < progress.max) cls = 'done';
-      if (i === cur &amp;&amp; progress.cleared < LEVELS.length) cls = 'cur';
+      if (i === cur && progress.cleared < LEVELS.length) cls = 'cur';
       html += '<i class="' + cls + '">' + i + '</i>';
     }
     startLevels.innerHTML = html;
@@ -120484,12 +120676,12 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
     press = { cell: cell, x: e.clientX, y: e.clientY, moved: false };
     if (canvas.setPointerCapture) { try { canvas.setPointerCapture(e.pointerId); } catch (err) {} }
 
-    if (selected &amp;&amp; selected.r === cell.r &amp;&amp; selected.c === cell.c) {
+    if (selected && selected.r === cell.r && selected.c === cell.c) {
       selected = null;
       press = null;
       return;
     }
-    if (selected &amp;&amp; isAdjacent(selected, cell)) {
+    if (selected && isAdjacent(selected, cell)) {
       attemptSwap(selected, cell);
       press = null;
       return;
@@ -120502,7 +120694,7 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
     if (!started || !press || press.moved || busy || over) return;
     var dx = e.clientX - press.x;
     var dy = e.clientY - press.y;
-    if (Math.abs(dx) < 18 &amp;&amp; Math.abs(dy) < 18) return;
+    if (Math.abs(dx) < 18 && Math.abs(dy) < 18) return;
     press.moved = true;
     var cell = press.cell;
     var other;
@@ -120614,8 +120806,7 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
 })();
 </script>
 </body>
-</html>
-</textarea>
+</html></textarea>
 <textarea id="src-memory" hidden><!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -121082,6 +121273,29 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
 (function () {
   'use strict';
 
+  // 统一存档 util (saveUtil)：统一 localStorage 读写、异常兜底、旧键迁移
+  var S = (function () {
+    function load(key, _d) {
+      try { var raw = localStorage.getItem(key); return (raw == null) ? _d : JSON.parse(raw); }
+      catch (e) { return _d; }
+    }
+    function save(key, v) {
+      try { localStorage.setItem(key, JSON.stringify(v)); return true; }
+      catch (e) { return false; }
+    }
+    function migrate(oKey, nKey, pick) {
+      try {
+        if (localStorage.getItem(nKey) != null) return false;
+        var old = localStorage.getItem(oKey); if (old == null) return false;
+        var v = pick ? pick(old) : old; if (v === undefined) return false;
+        localStorage.setItem(nKey, JSON.stringify(v));
+        try { localStorage.removeItem(oKey); } catch (e) {}
+        return true;
+      } catch (e) { return false; }
+    }
+    return { load: load, save: save, migrate: migrate };
+  })();
+
   var BEST_KEY = 'tx_memory_best_v2';
   var MODE_KEY = 'tx_memory_mode_v1';
 
@@ -121148,14 +121362,10 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
   var roundId = 0, toastTimer = null, bonusMs = 0;
   var bests = {};
 
-  try {
-    var raw = JSON.parse(localStorage.getItem(BEST_KEY) || '{}');
-    if (raw && typeof raw === 'object') bests = raw;
-  } catch (e) { bests = {}; }
-  try {
-    var savedMode = localStorage.getItem(MODE_KEY);
-    if (savedMode && MODES[savedMode]) modeId = savedMode;
-  } catch (e) {}
+  var raw = S.load(BEST_KEY, null);
+  if (raw && typeof raw === 'object') bests = raw;
+  var savedMode = S.load(MODE_KEY, null);
+  if (savedMode && MODES[savedMode]) modeId = savedMode;
 
   mode = MODES[modeId];
 
@@ -121172,7 +121382,7 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
     var isRecord = !b || moves < b.moves || (moves === b.moves && elapsed < b.time);
     if (isRecord) {
       bests[modeId] = { moves: moves, time: elapsed };
-      try { localStorage.setItem(BEST_KEY, JSON.stringify(bests)); } catch (e) {}
+      S.save(BEST_KEY, bests);
     }
     loadBest();
     return isRecord;
@@ -121531,7 +121741,7 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
       if (modeId === id) return;
       modeId = id;
       mode = MODES[id];
-      try { localStorage.setItem(MODE_KEY, modeId); } catch (e) {}
+      try { S.save(MODE_KEY, modeId); } catch (e) {}
       applyModeUi();
       build();
     });
@@ -121549,8 +121759,7 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
 })();
 </script>
 </body>
-</html>
-</textarea>
+</html></textarea>
 <textarea id="src-reversi" hidden><!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -121843,6 +122052,29 @@ button:focus-visible{outline:2px solid rgba(52,211,153,0.72);outline-offset:2px}
 (function () {
   'use strict';
 
+  // 统一存档 util (saveUtil)：统一 localStorage 读写、异常兜底
+  var S = (function () {
+    function load(key, _d) {
+      try { var raw = localStorage.getItem(key); return (raw == null) ? _d : JSON.parse(raw); }
+      catch (e) { return _d; }
+    }
+    function save(key, v) {
+      try { localStorage.setItem(key, JSON.stringify(v)); return true; }
+      catch (e) { return false; }
+    }
+    function migrate(oKey, nKey, pick) {
+      try {
+        if (localStorage.getItem(nKey) != null) return false;
+        var old = localStorage.getItem(oKey); if (old == null) return false;
+        var v = pick ? pick(old) : old; if (v === undefined) return false;
+        localStorage.setItem(nKey, JSON.stringify(v));
+        try { localStorage.removeItem(oKey); } catch (e) {}
+        return true;
+      } catch (e) { return false; }
+    }
+    return { load: load, save: save, migrate: migrate };
+  })();
+
   var BEST_KEY = 'tx_reversi_best_v1';
   var DIRS = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
   var WEIGHTS = [
@@ -121920,7 +122152,7 @@ button:focus-visible{outline:2px solid rgba(52,211,153,0.72);outline-offset:2px}
   var aiTimer = 0;
   var cells = [];
 
-  try { best = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0; } catch (e) { best = 0; }
+  best = parseInt(S.load(BEST_KEY, '0'), 10) || 0;
   bestEl.textContent = best > 0 ? best : '—';
 
   function idx(r, c) { return r * 8 + c; }
@@ -122194,7 +122426,7 @@ button:focus-visible{outline:2px solid rgba(52,211,153,0.72);outline-offset:2px}
       streak++;
       if (streak > best) {
         best = streak;
-        try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) {}
+        S.save(BEST_KEY, String(best));
       }
     } else {
       streak = 0;
@@ -122266,8 +122498,7 @@ button:focus-visible{outline:2px solid rgba(52,211,153,0.72);outline-offset:2px}
 })();
 </script>
 </body>
-</html>
-</textarea>
+</html></textarea>
 <textarea id="src-mahjong" hidden><!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -124069,6 +124300,41 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
 <script>
 (function () {
   'use strict';
+  // 统一存档 util (saveUtil)：统一 localStorage 读写、异常兜底
+  var S = (function () {
+    function load(key, _d) {
+      try { var raw = localStorage.getItem(key); return (raw == null) ? _d : JSON.parse(raw); }
+      catch (e) { return _d; }
+    }
+    function save(key, v) {
+      try { localStorage.setItem(key, JSON.stringify(v)); return true; }
+      catch (e) { return false; }
+    }
+    function migrate(oKey, nKey, pick) {
+      try {
+        if (localStorage.getItem(nKey) != null) return false;
+        var old = localStorage.getItem(oKey); if (old == null) return false;
+        var v = pick ? pick(old) : old; if (v === undefined) return false;
+        localStorage.setItem(nKey, JSON.stringify(v));
+        try { localStorage.removeItem(oKey); } catch (e) {}
+        return true;
+      } catch (e) { return false; }
+    }
+    return { load: load, save: save, migrate: migrate };
+  })();
+
+  /* rAF-throttled interval：电池友好，页面隐藏时自动暂停；fn 至少每 ms 触发一次。返回 {stop} 句柄，用 stopRaf 停止。 */
+  function rafInterval(fn, ms){
+    var ok = true, last = 0;
+    function loop(ts){
+      if(!ok) return;
+      if(ts - last >= ms){ last = ts; fn(); }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+    return { stop: function(){ ok = false; } };
+  }
+  function stopRaf(h){ if(h && typeof h.stop === 'function') h.stop(); }
 
   var BEST_KEY = 'tx_idiom_best_v2';
   var OLD_BEST_KEY = 'tx_idiom_best_v1';
@@ -124786,35 +125052,26 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
   var seenMap = {};
 
   function loadSeen() {
-    var raw = '';
-    try { raw = localStorage.getItem(SEEN_KEY) || ''; } catch (e) { return {}; }
-    if (!raw) return {};
-    var obj = null;
-    try { obj = JSON.parse(raw); } catch (e2) { obj = null; }
-    if (!obj || typeof obj !== 'object') return {};
-    return obj;
+    var obj = S.load(SEEN_KEY, null);
+    return (obj && typeof obj === 'object') ? obj : {};
   }
 
   function saveSeen() {
-    try { localStorage.setItem(SEEN_KEY, JSON.stringify(seenMap)); } catch (e) {}
+    S.save(SEEN_KEY, seenMap);
   }
 
   seenMap = loadSeen();
 
   function loadBestMap() {
-    var raw = '';
-    try { raw = localStorage.getItem(BEST_KEY) || ''; } catch (e) { return {}; }
-    if (!raw) return {};
-    var obj = null;
-    try { obj = JSON.parse(raw); } catch (e2) { obj = null; }
-    return (obj &amp;&amp; typeof obj === 'object') ? obj : {};
+    var obj = S.load(BEST_KEY, null);
+    return (obj && typeof obj === 'object') ? obj : {};
   }
 
   function bestFor(lv) {
     var map = loadBestMap();
     if (map[lv] != null) return parseInt(map[lv], 10) || 0;
     if (lv === 1) {
-      try { return parseInt(localStorage.getItem(OLD_BEST_KEY) || '0', 10) || 0; } catch (e) {}
+      return parseInt(S.load(OLD_BEST_KEY, '0'), 10) || 0;
     }
     return 0;
   }
@@ -124823,7 +125080,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
     var map = loadBestMap();
     if (val <= (parseInt(map[lv], 10) || 0)) return;
     map[lv] = val;
-    try { localStorage.setItem(BEST_KEY, JSON.stringify(map)); } catch (e) {}
+    S.save(BEST_KEY, map);
   }
 
   function poolFor(lv) {
@@ -124837,7 +125094,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
   function solvedCount(lv) {
     var n = 0, i;
     for (i = 0; i < DATA.length; i++) {
-      if ((DATA[i].lv || 1) === lv &amp;&amp; seenMap[DATA[i].a] === 1) n++;
+      if ((DATA[i].lv || 1) === lv && seenMap[DATA[i].a] === 1) n++;
     }
     return n;
   }
@@ -124908,7 +125165,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
     var pool = poolFor(level);
     var opts = [answer];
     var guard = 0;
-    while (opts.length < 4 &amp;&amp; guard++ < 400) {
+    while (opts.length < 4 && guard++ < 400) {
       var cand = pool[Math.floor(Math.random() * pool.length)].a;
       if (opts.indexOf(cand) < 0) opts.push(cand);
     }
@@ -124916,7 +125173,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
   }
 
   function hintText(q) {
-    if (q.hint &amp;&amp; typeof q.hint === 'string') return q.hint;
+    if (q.hint && typeof q.hint === 'string') return q.hint;
     return '首字是「' + q.a.charAt(0) + '」，共四个字，把画面里每个图形各想成一个字。';
   }
 
@@ -124936,7 +125193,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
   }
 
   function focusFirstSlot() {
-    if (window.matchMedia &amp;&amp; window.matchMedia('(pointer: fine)').matches) {
+    if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
       try { slotEls[0].focus({ preventScroll: true }); } catch (e) { try { slotEls[0].focus(); } catch (e2) {} }
     }
   }
@@ -125016,8 +125273,8 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
     qsecEl.textContent = limit + 's';
     qfill.style.width = '100%';
     qStart = Date.now();
-    clearInterval(timerId);
-    timerId = setInterval(tick, 100);
+    stopRaf(timerId);
+    timerId = rafInterval(tick, 100);
     setStatus(special ? '按图猜出四个字 · 填满后回车提交' : modeName() + ' · 选一个最贴切的成语');
   }
 
@@ -125038,7 +125295,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
   function answer(btn, text, timeout) {
     if (locked) return;
     locked = true;
-    clearInterval(timerId);
+    stopRaf(timerId);
     hintBtn.disabled = true;
     var q = queue[qi];
     var opts = optionsEl.querySelectorAll('.opt');
@@ -125079,7 +125336,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
 
   function submitFill() {
     if (!special || locked || !playing) return;
-    if (document.activeElement &amp;&amp; document.activeElement.isComposing) return;
+    if (document.activeElement && document.activeElement.isComposing) return;
     var q = queue[qi];
     if (!q) return;
     var guess = '', i;
@@ -125106,12 +125363,12 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
     void slotsWrap.offsetWidth;
     slotsWrap.classList.add('shake');
     for (i = 0; i < slotEls.length; i++) slotEls[i].value = '';
-    if (window.matchMedia &amp;&amp; window.matchMedia('(pointer: fine)').matches) slotEls[0].focus();
+    if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) slotEls[0].focus();
   }
 
   function specialCorrect(q) {
     locked = true;
-    clearInterval(timerId);
+    stopRaf(timerId);
     hintBtn.disabled = true;
     submitFillBtn.disabled = true;
     for (var i = 0; i < slotEls.length; i++) {
@@ -125140,7 +125397,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
   function specialTimeout() {
     if (locked) return;
     locked = true;
-    clearInterval(timerId);
+    stopRaf(timerId);
     hintBtn.disabled = true;
     submitFillBtn.disabled = true;
     var q = queue[qi];
@@ -125182,7 +125439,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
 
   function finish() {
     playing = false;
-    clearInterval(timerId);
+    stopRaf(timerId);
     clearTimeout(advanceTimer);
     locked = true;
     hintBtn.disabled = true;
@@ -125231,7 +125488,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
       L = LEVELS[id];
       n = poolFor(id).length;
       b = bestFor(id);
-      lvHtml += '<button type="button" class="lv-card' + (!special &amp;&amp; id === level ? ' on' : '') + '" data-lv="' + id + '">' +
+      lvHtml += '<button type="button" class="lv-card' + (!special && id === level ? ' on' : '') + '" data-lv="' + id + '">' +
         '<b>' + L.name + '</b>' +
         '<span>' + L.sub + '</span>' +
         '<i>' + n + ' 题' + (b > 0 ? ' · ' + b + ' 分' : '') + '</i>' +
@@ -125275,7 +125532,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
   }
 
   function start() {
-    clearInterval(timerId);
+    stopRaf(timerId);
     clearTimeout(advanceTimer);
     applyMode();
     buildQueue();
@@ -125300,7 +125557,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
       el.addEventListener('input', function () {
         var cs = Array.from(el.value || '');
         if (cs.length > 1) el.value = cs[cs.length - 1];
-        if (el.value &amp;&amp; idx < slotEls.length - 1) slotEls[idx + 1].focus();
+        if (el.value && idx < slotEls.length - 1) slotEls[idx + 1].focus();
         if (fillMsgEl.className.indexOf('warn') >= 0) {
           fillMsgEl.textContent = '';
           fillMsgEl.className = 'fillmsg';
@@ -125308,7 +125565,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
       });
       el.addEventListener('keydown', function (e) {
         if (e.isComposing) return;
-        if (e.key === 'Backspace' &amp;&amp; !el.value &amp;&amp; idx > 0) {
+        if (e.key === 'Backspace' && !el.value && idx > 0) {
           e.preventDefault();
           slotEls[idx - 1].value = '';
           slotEls[idx - 1].focus();
@@ -125333,7 +125590,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
 
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' || e.key === ' ') {
-      if (overlay.classList.contains('on') &amp;&amp; !playing) {
+      if (overlay.classList.contains('on') && !playing) {
         e.preventDefault();
         var b = ovCard.querySelector('#startBtn, #again');
         if (b) b.click();
@@ -125342,10 +125599,10 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
     }
     if (!playing || locked) return;
     var k = e.key;
-    var inSlot = e.target &amp;&amp; e.target.classList &amp;&amp; e.target.classList.contains('slot');
+    var inSlot = e.target && e.target.classList && e.target.classList.contains('slot');
     if (special) {
-      if (k === 'Enter' &amp;&amp; !inSlot) { e.preventDefault(); submitFill(); }
-      else if ((k === 'h' || k === 'H') &amp;&amp; !inSlot) { e.preventDefault(); showHint(); }
+      if (k === 'Enter' && !inSlot) { e.preventDefault(); submitFill(); }
+      else if ((k === 'h' || k === 'H') && !inSlot) { e.preventDefault(); showHint(); }
       return;
     }
     if (k === 'h' || k === 'H') {
@@ -125354,7 +125611,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
       return;
     }
     var n = parseInt(k, 10);
-    if (n >= 1 &amp;&amp; n <= 4) {
+    if (n >= 1 && n <= 4) {
       e.preventDefault();
       var b2 = optionsEl.querySelectorAll('.opt')[n - 1];
       if (b2) b2.click();
@@ -125365,8 +125622,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
 })();
 </script>
 </body>
-</html>
-</textarea>
+</html></textarea>
 <textarea id="src-chardiff" hidden><!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -125590,6 +125846,19 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
 (function () {
   'use strict';
 
+  /* rAF-throttled interval：电池友好，页面隐藏时自动暂停；fn 至少每 ms 触发一次。返回 {stop} 句柄，用 stopRaf 停止。 */
+  function rafInterval(fn, ms){
+    var ok = true, last = 0;
+    function loop(ts){
+      if(!ok) return;
+      if(ts - last >= ms){ last = ts; fn(); }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+    return { stop: function(){ ok = false; } };
+  }
+  function stopRaf(h){ if(h && typeof h.stop === 'function') h.stop(); }
+
   var BEST_KEY = 'tx_chardiff_best_v1';
   var PAIRS = [
     ['已','己'],['未','末'],['士','土'],['日','曰'],['人','入'],['力','刀'],['由','甲'],['田','由'],
@@ -125694,7 +125963,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
       if (!arr || !arr.length) return;
       for (var i = 0; i < arr.length; i++) {
         var k = arr[i];
-        if (typeof k === 'number' &amp;&amp; k >= 0 &amp;&amp; k < PAIRS.length &amp;&amp; !seenSet[k]) {
+        if (typeof k === 'number' && k >= 0 && k < PAIRS.length && !seenSet[k]) {
           seenSet[k] = 1;
           seenCount++;
         }
@@ -125754,7 +126023,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
       var cfg = MODE_DEFS[key];
       var val = 0;
       try { val = parseInt(localStorage.getItem(cfg.bestKey) || '0', 10) || 0; } catch (e) {}
-      if (key === 'classic' &amp;&amp; !val) {
+      if (key === 'classic' && !val) {
         try { val = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0; } catch (e) {}
       }
       bestByMode[key] = val;
@@ -125820,7 +126089,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
     var all = [], unseen = [], i;
     for (i = 0; i < PAIRS.length; i++) {
       all.push(i);
-      if (!seenSet[i] &amp;&amp; i !== lastPid) unseen.push(i);
+      if (!seenSet[i] && i !== lastPid) unseen.push(i);
     }
     var pool = unseen;
     if (!pool.length) {
@@ -126006,7 +126275,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
   }
 
   function updateModeTimers(dt) {
-    if (mode === 'phantom' &amp;&amp; fadeTimer > 0) {
+    if (mode === 'phantom' && fadeTimer > 0) {
       fadeTimer -= dt;
       if (fadeTimer <= 0) {
         fadeTimer = 0;
@@ -126014,7 +126283,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
         setStatus('字形已淡出 · 凭记忆找');
       }
     }
-    if (mode === 'warp' &amp;&amp; warpTimer > 0) {
+    if (mode === 'warp' && warpTimer > 0) {
       warpTimer -= dt;
       if (warpTimer <= 0) {
         warpTimer = modeCfg.warpInterval;
@@ -126030,7 +126299,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
     lastTs = now;
     if (dt < 0) { dt = 0; }
     if (dt > 250) { dt = 250; }
-    if (running &amp;&amp; !paused &amp;&amp; !over &amp;&amp; !locked) {
+    if (running && !paused && !over && !locked) {
       if (mode === 'survival') {
         boardLeft -= dt;
         if (boardLeft <= 0) {
@@ -126055,7 +126324,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
   }
 
   function start(modeKey) {
-    if (modeKey &amp;&amp; MODE_DEFS[modeKey]) { mode = modeKey; }
+    if (modeKey && MODE_DEFS[modeKey]) { mode = modeKey; }
     modeCfg = MODE_DEFS[mode];
     score = 0; combo = 0; maxCombo = 0; found = 0;
     boardNo = 0; skips = 0;
@@ -126076,7 +126345,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
     updateModeChrome();
     updateHud();
     newBoard();
-    if (!timerId) { timerId = setInterval(tick, 100); }
+    if (!timerId) { timerId = rafInterval(tick, 100); }
   }
 
   function finish() {
@@ -126185,7 +126454,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
     if (e.key === ' ') { e.preventDefault(); togglePause(); }
     if (e.key.toLowerCase() === 'r') start(mode);
     if (e.key.toLowerCase() === 'h') useHint();
-    if (e.key === 'Escape' &amp;&amp; running) showStart();
+    if (e.key === 'Escape' && running) showStart();
   });
   window.addEventListener('resize', layoutFont);
 
@@ -126193,7 +126462,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
   board.innerHTML = '';
   board.appendChild(overlay);
   showStart();
-  timerId = setInterval(tick, 100);
+  timerId = rafInterval(tick, 100);
 })();
 </script>
 </body>
@@ -126460,6 +126729,47 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
 <script>
 (function () {
   'use strict';
+
+  /* rAF-throttled interval：电池友好，页面隐藏时自动暂停；fn 至少每 ms 触发一次。返回 {stop} 句柄，用 stopRaf 停止。 */
+  function rafInterval(fn, ms){
+    var ok = true, last = 0;
+    function loop(ts){
+      if(!ok) return;
+      if(ts - last >= ms){ last = ts; fn(); }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+    return { stop: function(){ ok = false; } };
+  }
+  function stopRaf(h){ if(h && typeof h.stop === 'function') h.stop(); }
+
+  /* 统一存档 util：JSON 安全读写 + 异常/损坏数据兜底 + 一次性旧键迁移。挂到本游戏局部命名空间 S。 */
+  var S = (function () {
+    function load(key, _default) {
+      try {
+        var raw = localStorage.getItem(key);
+        if (raw == null) return _default;
+        return JSON.parse(raw);
+      } catch (e) { return _default; }
+    }
+    function save(key, value) {
+      try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; }
+    }
+    // 一次性迁移：把旧键名读出的值写入新键（仅当新键尚无有效值），成功后清除旧键
+    function migrate(oldKey, newKey, pick) {
+      try {
+        if (localStorage.getItem(newKey) != null) return false;
+        var old = localStorage.getItem(oldKey);
+        if (old == null) return false;
+        var v = pick ? pick(old) : old;
+        if (v === undefined) return false;
+        localStorage.setItem(newKey, JSON.stringify(v));
+        try { localStorage.removeItem(oldKey); } catch (e) {}
+        return true;
+      } catch (e) { return false; }
+    }
+    return { load: load, save: save, migrate: migrate };
+  })();
 
   var BEST_KEY = 'tx_couplet_best_v2';
   var OLD_BEST_KEY = 'tx_couplet_best_v1';
@@ -127472,28 +127782,22 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
   var seenSet = {};
   var seenCount = 0;
   function loadSeen() {
-    try {
-      var raw = localStorage.getItem(SEEN_KEY);
-      if (!raw) return;
-      var arr = JSON.parse(raw);
-      if (!arr || !arr.length) return;
-      for (var i = 0; i < arr.length; i++) {
-        var k = arr[i];
-        if (typeof k === 'number' &amp;&amp; k >= 0 &amp;&amp; k < PAIRS.length &amp;&amp; !seenSet[k]) {
-          seenSet[k] = 1;
-          seenCount++;
-        }
+    var arr = S.load(SEEN_KEY, null);
+    if (!arr || !arr.length) return;
+    for (var i = 0; i < arr.length; i++) {
+      var k = arr[i];
+      if (typeof k === 'number' && k >= 0 && k < PAIRS.length && !seenSet[k]) {
+        seenSet[k] = 1;
+        seenCount++;
       }
-    } catch (e) {}
+    }
   }
   function saveSeen() {
-    try {
-      var arr = [];
-      for (var k in seenSet) {
-        if (seenSet.hasOwnProperty(k)) arr.push(Number(k));
-      }
-      localStorage.setItem(SEEN_KEY, JSON.stringify(arr));
-    } catch (e) {}
+    var arr = [];
+    for (var k in seenSet) {
+      if (seenSet.hasOwnProperty(k)) arr.push(Number(k));
+    }
+    S.save(SEEN_KEY, arr);
   }
   function markSeen(i) {
     if (typeof i !== 'number' || seenSet[i]) return;
@@ -127525,25 +127829,27 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
   var bests = { 5: 0, 10: 0, 15: 0 };
 
   (function loadBest() {
-    try {
-      var raw = localStorage.getItem(BEST_KEY);
-      if (raw) {
-        var o = JSON.parse(raw);
-        if (o &amp;&amp; typeof o === 'object') {
-          for (var k in bests) {
-            if (bests.hasOwnProperty(k) &amp;&amp; o[k] > 0) bests[k] = o[k] | 0;
-          }
-        }
-      } else {
-        var old = parseInt(localStorage.getItem(OLD_BEST_KEY) || '0', 10) || 0;
-        if (old > 0) bests[5] = old;
+    var o = S.load(BEST_KEY, null);
+    if (o && typeof o === 'object') {
+      for (var k in bests) {
+        if (bests.hasOwnProperty(k) && o[k] > 0) bests[k] = o[k] | 0;
       }
-    } catch (e) {}
+      return;
+    }
+    // 一次性迁移旧键：v1 是纯数字最高分，写入 v2 的 5 人难度位
+    var migrated = S.migrate(OLD_BEST_KEY, BEST_KEY, function (raw) {
+      var n = parseInt(raw || '0', 10) || 0;
+      return n > 0 ? { 5: n, 10: 0, 15: 0 } : undefined;
+    });
+    if (migrated) {
+      var m = S.load(BEST_KEY, null) || {};
+      if (m && m[5] > 0) bests[5] = m[5] | 0;
+    }
   })();
 
   function bestOf() { return bests[perRound] || 0; }
   function saveBest() {
-    try { localStorage.setItem(BEST_KEY, JSON.stringify(bests)); } catch (e) {}
+    S.save(BEST_KEY, bests);
   }
   bestEl.textContent = bestOf() > 0 ? bestOf() : '—';
   loadSeen();
@@ -127573,13 +127879,13 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
     if (running) return;
     running = true;
     startedAt = Date.now();
-    timerId = setInterval(function () {
+    timerId = rafInterval(function () {
       elapsed = (Date.now() - startedAt) / 1000;
       timeEl.textContent = fmt(elapsed);
     }, 250);
   }
   function stopTimer() {
-    clearInterval(timerId);
+    stopRaf(timerId);
     timerId = 0;
     if (running) elapsed = (Date.now() - startedAt) / 1000;
     running = false;
@@ -127606,7 +127912,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
   }
 
   function newRound() {
-    clearInterval(timerId); timerId = 0;
+    stopRaf(timerId); timerId = 0;
     clearTimeout(finishTimer); finishTimer = 0;
     clearTimeout(resolveTimer); resolveTimer = 0;
     running = false; resolving = false;
@@ -127658,7 +127964,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
       if (selRight) selRight.classList.remove('sel');
       selRight = el; el.classList.add('sel');
     }
-    if (selLeft &amp;&amp; selRight) checkPair();
+    if (selLeft && selRight) checkPair();
   }
 
   function checkPair() {
@@ -127837,7 +128143,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
     for (var i = 0; i < btns.length; i++) {
       btns[i].addEventListener('click', function () {
         var n = parseInt(this.getAttribute('data-mode'), 10);
-        if (n === perRound &amp;&amp; running) { this.blur(); return; }
+        if (n === perRound && running) { this.blur(); return; }
         setMode(n);
         newRound();
         startTimer();
@@ -127851,8 +128157,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
 })();
 </script>
 </body>
-</html>
-</textarea>
+</html></textarea>
 <textarea id="src-tank" hidden><!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -139312,6 +139617,42 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
 (function () {
   'use strict';
 
+  // 统一存档 util (saveUtil)：统一 localStorage 读写、异常兜底
+  var S = (function () {
+    function load(key, _d) {
+      try { var raw = localStorage.getItem(key); return (raw == null) ? _d : JSON.parse(raw); }
+      catch (e) { return _d; }
+    }
+    function save(key, v) {
+      try { localStorage.setItem(key, JSON.stringify(v)); return true; }
+      catch (e) { return false; }
+    }
+    function migrate(oKey, nKey, pick) {
+      try {
+        if (localStorage.getItem(nKey) != null) return false;
+        var old = localStorage.getItem(oKey); if (old == null) return false;
+        var v = pick ? pick(old) : old; if (v === undefined) return false;
+        localStorage.setItem(nKey, JSON.stringify(v));
+        try { localStorage.removeItem(oKey); } catch (e) {}
+        return true;
+      } catch (e) { return false; }
+    }
+    return { load: load, save: save, migrate: migrate };
+  })();
+
+  /* rAF-throttled interval：电池友好，页面隐藏时自动暂停；fn 至少每 ms 触发一次。返回 {stop} 句柄，用 stopRaf 停止。 */
+  function rafInterval(fn, ms){
+    var ok = true, last = 0;
+    function loop(ts){
+      if(!ok) return;
+      if(ts - last >= ms){ last = ts; fn(); }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+    return { stop: function(){ ok = false; } };
+  }
+  function stopRaf(h){ if(h && typeof h.stop === 'function') h.stop(); }
+
   var N = 4;
   var TOTAL = N * N;
   var BEST_KEY = 'tx_puzzle15_best_v1';
@@ -139421,10 +139762,8 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
   var best = null;
   var peekTimer = 0;
 
-  try {
-    best = JSON.parse(localStorage.getItem(BEST_KEY) || 'null');
-    if (!best || typeof best !== 'object') best = null;
-  } catch (e) { best = null; }
+  best = S.load(BEST_KEY, null);
+  if (!best || typeof best !== 'object') best = null;
 
   function rowOf(i) { return Math.floor(i / N); }
   function colOf(i) { return i % N; }
@@ -139532,14 +139871,14 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
   function beginTimer() {
     if (startedAt) return;
     startedAt = Date.now();
-    clearInterval(timerId);
-    timerId = setInterval(function () {
+    stopRaf(timerId);
+    timerId = rafInterval(function () {
       elapsed = (Date.now() - startedAt) / 1000;
       timeEl.textContent = fmt(elapsed);
     }, 250);
   }
   function stopTimer() {
-    clearInterval(timerId);
+    stopRaf(timerId);
     timerId = 0;
     if (startedAt) elapsed = (Date.now() - startedAt) / 1000;
   }
@@ -139585,10 +139924,10 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
     locked = false;
     stopTimer();
     boardEl.classList.add('won');
-    var isBest = !best || moves < best.moves || (moves === best.moves &amp;&amp; elapsed < (best.time || 0));
+    var isBest = !best || moves < best.moves || (moves === best.moves && elapsed < (best.time || 0));
     if (isBest) {
       best = { moves: moves, time: elapsed };
-      try { localStorage.setItem(BEST_KEY, JSON.stringify(best)); } catch (e) {}
+      S.save(BEST_KEY, best);
     }
     renderBest();
     winCard.innerHTML =
@@ -139680,7 +140019,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
       var inPlace = 0;
       for (var k = 0; k < TOTAL - 1; k++) if (tiles[k] === k + 1) inPlace++;
       tries++;
-    } while (inPlace > 5 &amp;&amp; tries < 8);
+    } while (inPlace > 5 && tries < 8);
     if (isSolved()) {
       var p = neighborsOf(blank)[0];
       tiles[blank] = tiles[p];
@@ -139750,7 +140089,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
     touching = false;
     var dx = e.changedTouches[0].clientX - touchX;
     var dy = e.changedTouches[0].clientY - touchY;
-    if (Math.abs(dx) < 24 &amp;&amp; Math.abs(dy) < 24) return;
+    if (Math.abs(dx) < 24 && Math.abs(dy) < 24) return;
     if (locked || solved) return;
     var br = rowOf(blank), bc = colOf(blank);
     var idx = -1;
@@ -139796,8 +140135,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
 })();
 </script>
 </body>
-</html>
-</textarea>
+</html></textarea>
 <textarea id="src-spotdiff" hidden><!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -140011,6 +140349,40 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
 <script>
 (function () {
   'use strict';
+
+  /* rAF-throttled interval：电池友好，页面隐藏时自动暂停；fn 至少每 ms 触发一次。 */
+  function rafInterval(fn, ms){
+    var ok = true, last = 0;
+    function loop(ts){
+      if(!ok) return;
+      if(ts - last >= ms){ last = ts; fn(); }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  }
+
+  // 统一存档 util (saveUtil)：统一 localStorage 读写、异常兜底
+  var S = (function () {
+    function load(key, _d) {
+      try { var raw = localStorage.getItem(key); return (raw == null) ? _d : JSON.parse(raw); }
+      catch (e) { return _d; }
+    }
+    function save(key, v) {
+      try { localStorage.setItem(key, JSON.stringify(v)); return true; }
+      catch (e) { return false; }
+    }
+    function migrate(oKey, nKey, pick) {
+      try {
+        if (localStorage.getItem(nKey) != null) return false;
+        var old = localStorage.getItem(oKey); if (old == null) return false;
+        var v = pick ? pick(old) : old; if (v === undefined) return false;
+        localStorage.setItem(nKey, JSON.stringify(v));
+        try { localStorage.removeItem(oKey); } catch (e) {}
+        return true;
+      } catch (e) { return false; }
+    }
+    return { load: load, save: save, migrate: migrate };
+  })();
 
   var BEST_KEY = 'tx_spotdiff_best_v2';
   var PROGRESS_KEY = 'tx_spotdiff_progress_v2';
@@ -141016,12 +141388,10 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
   var mode = 'normal';
   var bests = { easy: 0, normal: 0, hard: 0 };
 
-  try {
-    var savedBest = JSON.parse(localStorage.getItem(BEST_KEY) || '{}');
-    if (savedBest && typeof savedBest === 'object') {
-      DIFF_ORDER.forEach(function (m) { bests[m] = Math.max(0, parseInt(savedBest[m], 10) || 0); });
-    }
-  } catch (e) {}
+  var savedBest = S.load(BEST_KEY, null);
+  if (savedBest && typeof savedBest === 'object') {
+    DIFF_ORDER.forEach(function (m) { bests[m] = Math.max(0, parseInt(savedBest[m], 10) || 0); });
+  }
   function bestFor(m) { return bests[m] || 0; }
 
   /* ========== game-feel：音频反馈 ========== */
@@ -141087,19 +141457,15 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
   }
 
   function saveProgress() {
-    try {
-      localStorage.setItem(PROGRESS_KEY, JSON.stringify({ order: order, level: level, score: score, mode: mode }));
-    } catch (e) {}
+    S.save(PROGRESS_KEY, { order: order, level: level, score: score, mode: mode });
   }
   function clearProgress() {
-    try { localStorage.removeItem(PROGRESS_KEY); } catch (e) {}
+    S.save(PROGRESS_KEY, null);
   }
   function readProgress() {
     var p, seen = {}, k;
     try {
-      var raw = localStorage.getItem(PROGRESS_KEY);
-      if (!raw) return null;
-      p = JSON.parse(raw);
+      p = S.load(PROGRESS_KEY, null);
     } catch (e) { return null; }
     if (!p || !p.order || !p.order.length || p.order.length !== SCENES.length) return null;
     if (typeof p.level !== 'number' || p.level < 0 || p.level >= SCENES.length) return null;
@@ -141422,7 +141788,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
     clearProgress();
     if (score > bestFor(mode)) {
       bests[mode] = score;
-      try { localStorage.setItem(BEST_KEY, JSON.stringify(bests)); } catch (e) {}
+      S.save(BEST_KEY, bests);
     }
     updateHud();
     var doneLevels = reason === 'clear' ? SCENES.length : level;
@@ -141556,7 +141922,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
   pauseBtn.addEventListener('click', function () { togglePause(); this.blur(); });
   document.getElementById('restart').addEventListener('click', function () { startRun(); this.blur(); });
 
-  setInterval(function () {
+  rafInterval(function () {
     if (!playing || paused || over) return;
     var left = deadline - Date.now();
     if (left <= 0) {
@@ -141595,8 +141961,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
 })();
 </script>
 </body>
-</html>
-</textarea>
+</html></textarea>
 <textarea id="src-pipes" hidden><!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -141842,6 +142207,42 @@ button:focus-visible{outline:2px solid rgba(56,189,248,0.72);outline-offset:2px}
 (function () {
   'use strict';
 
+  // 统一存档 util (saveUtil)：统一 localStorage 读写、异常兜底
+  var S = (function () {
+    function load(key, _d) {
+      try { var raw = localStorage.getItem(key); return (raw == null) ? _d : JSON.parse(raw); }
+      catch (e) { return _d; }
+    }
+    function save(key, v) {
+      try { localStorage.setItem(key, JSON.stringify(v)); return true; }
+      catch (e) { return false; }
+    }
+    function migrate(oKey, nKey, pick) {
+      try {
+        if (localStorage.getItem(nKey) != null) return false;
+        var old = localStorage.getItem(oKey); if (old == null) return false;
+        var v = pick ? pick(old) : old; if (v === undefined) return false;
+        localStorage.setItem(nKey, JSON.stringify(v));
+        try { localStorage.removeItem(oKey); } catch (e) {}
+        return true;
+      } catch (e) { return false; }
+    }
+    return { load: load, save: save, migrate: migrate };
+  })();
+
+  /* rAF-throttled interval：电池友好，页面隐藏时自动暂停；fn 至少每 ms 触发一次。返回 {stop} 句柄，用 stopRaf 停止。 */
+  function rafInterval(fn, ms){
+    var ok = true, last = 0;
+    function loop(ts){
+      if(!ok) return;
+      if(ts - last >= ms){ last = ts; fn(); }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+    return { stop: function(){ ok = false; } };
+  }
+  function stopRaf(h){ if(h && typeof h.stop === 'function') h.stop(); }
+
   var N = 1, E = 2, S = 4, W = 8;
   var LEVELS = [6, 7, 8, 8, 9];
   var BEST_KEY = 'tx_pipes_best_v1';
@@ -141870,11 +142271,8 @@ button:focus-visible{outline:2px solid rgba(56,189,248,0.72);outline-offset:2px}
   var timerId = 0;
   var running = false;
 
-  var best = null;
-  try {
-    best = JSON.parse(localStorage.getItem(BEST_KEY) || 'null');
-    if (!best || typeof best !== 'object') best = null;
-  } catch (e) { best = null; }
+  var best = S.load(BEST_KEY, null);
+  if (!best || typeof best !== 'object') best = null;
 
   function fmtMs(ms) {
     var sec = Math.max(0, Math.floor(ms / 1000));
@@ -141882,7 +142280,7 @@ button:focus-visible{outline:2px solid rgba(56,189,248,0.72);outline-offset:2px}
     return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
   }
   function totalMs() {
-    return elapsedMs + penaltyMs + (running &amp;&amp; startedAt ? (Date.now() - startedAt) : 0);
+    return elapsedMs + penaltyMs + (running && startedAt ? (Date.now() - startedAt) : 0);
   }
   function setStatus(t) { statusEl.querySelector('span').textContent = t; }
   function renderBest() {
@@ -141900,14 +142298,14 @@ button:focus-visible{outline:2px solid rgba(56,189,248,0.72);outline-offset:2px}
     if (running || completed) return;
     running = true;
     startedAt = Date.now();
-    clearInterval(timerId);
-    timerId = setInterval(function () { timeEl.textContent = fmtMs(totalMs()); }, 250);
+    stopRaf(timerId);
+    timerId = rafInterval(function () { timeEl.textContent = fmtMs(totalMs()); }, 250);
   }
   function stopClock() {
-    if (running &amp;&amp; startedAt) elapsedMs += Date.now() - startedAt;
+    if (running && startedAt) elapsedMs += Date.now() - startedAt;
     startedAt = 0;
     running = false;
-    clearInterval(timerId);
+    stopRaf(timerId);
     timerId = 0;
     timeEl.textContent = fmtMs(totalMs());
   }
@@ -141916,10 +142314,10 @@ button:focus-visible{outline:2px solid rgba(56,189,248,0.72);outline-offset:2px}
     r = ((r % 4) + 4) % 4;
     for (var k = 0; k < r; k++) {
       var m = 0;
-      if (mask &amp; N) m |= E;
-      if (mask &amp; E) m |= S;
-      if (mask &amp; S) m |= W;
-      if (mask &amp; W) m |= N;
+      if (mask & N) m |= E;
+      if (mask & E) m |= S;
+      if (mask & S) m |= W;
+      if (mask & W) m |= N;
       mask = m;
     }
     return mask;
@@ -141962,7 +142360,7 @@ button:focus-visible{outline:2px solid rgba(56,189,248,0.72);outline-offset:2px}
       if (cur === end) return true;
       if (path.length >= limit) return false;
       var opts = shuffle(neighborsOf(cur).filter(function (x) {
-        return x !== src &amp;&amp; x !== sink &amp;&amp; !visited[x];
+        return x !== src && x !== sink && !visited[x];
       }));
       for (var i = 0; i < opts.length; i++) {
         var nx = opts[i];
@@ -141986,7 +142384,7 @@ button:focus-visible{outline:2px solid rgba(56,189,248,0.72);outline-offset:2px}
     var start = n + sc;
     var end = (n - 2) * n + tc;
     var path = null;
-    for (var tries = 0; tries < 30 &amp;&amp; !path; tries++) path = carvePath(start, end, src, sink);
+    for (var tries = 0; tries < 30 && !path; tries++) path = carvePath(start, end, src, sink);
     if (!path) {
       // fallback: a simple L-shaped path
       path = [];
@@ -142019,7 +142417,7 @@ button:focus-visible{outline:2px solid rgba(56,189,248,0.72);outline-offset:2px}
       var pool = [];
       for (var rr = 0; rr < 4; rr++) {
         var mm = rotMask(base, rr);
-        if (mm !== mask &amp;&amp; !(mm &amp; banned)) pool.push(rr);
+        if (mm !== mask && !(mm & banned)) pool.push(rr);
       }
       if (!pool.length) {
         for (var rr2 = 0; rr2 < 4; rr2++) {
@@ -142044,10 +142442,10 @@ button:focus-visible{outline:2px solid rgba(56,189,248,0.72);outline-offset:2px}
 
   function pipeMarkup(base) {
     var d = '';
-    if (base &amp; N) d += 'M50 50 L50 0 ';
-    if (base &amp; E) d += 'M50 50 L100 50 ';
-    if (base &amp; S) d += 'M50 50 L50 100 ';
-    if (base &amp; W) d += 'M50 50 L0 50 ';
+    if (base & N) d += 'M50 50 L50 0 ';
+    if (base & E) d += 'M50 50 L100 50 ';
+    if (base & S) d += 'M50 50 L50 100 ';
+    if (base & W) d += 'M50 50 L0 50 ';
     return '<svg viewBox="0 0 100 100" aria-hidden="true">' +
       '<path class="outline" d="' + d + '"/>' +
       '<path class="pipe" d="' + d + '"/>' +
@@ -142098,8 +142496,8 @@ button:focus-visible{outline:2px solid rgba(56,189,248,0.72);outline-offset:2px}
         var j = ns[k];
         if (seen[j]) continue;
         var bit = dirBit(i, j);
-        if (!(m &amp; bit)) continue;
-        if (!(maskOf(cells[j]) &amp; dirBit(j, i))) continue;
+        if (!(m & bit)) continue;
+        if (!(maskOf(cells[j]) & dirBit(j, i))) continue;
         seen[j] = true;
         q.push(j);
       }
@@ -142164,7 +142562,7 @@ button:focus-visible{outline:2px solid rgba(56,189,248,0.72);outline-offset:2px}
     var isBest = !best || total < (best.time || 0) * 1000;
     if (isBest) {
       best = { time: Math.round(total / 100) / 10, moves: moves };
-      try { localStorage.setItem(BEST_KEY, JSON.stringify(best)); } catch (e) {}
+      S.save(BEST_KEY, best);
     }
     renderBest();
     ovCard.innerHTML =
@@ -142255,7 +142653,7 @@ button:focus-visible{outline:2px solid rgba(56,189,248,0.72);outline-offset:2px}
     if (completed || overlay.classList.contains('on')) return;
     var cand = [];
     for (var i = 0; i < n * n; i++) {
-      if (pathSet[i] &amp;&amp; cells[i].rot !== cells[i].sol) cand.push(i);
+      if (pathSet[i] && cells[i].rot !== cells[i].sol) cand.push(i);
     }
     if (!cand.length) return;
     var pick = cand[Math.floor(Math.random() * cand.length)];
@@ -142316,8 +142714,7 @@ button:focus-visible{outline:2px solid rgba(56,189,248,0.72);outline-offset:2px}
 })();
 </script>
 </body>
-</html>
-</textarea>
+</html></textarea>
 <textarea id="src-firewater" hidden><!DOCTYPE html>
 <html lang="zh-CN">
 <head>
