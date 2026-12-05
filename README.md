@@ -388,7 +388,7 @@
 | `screenshots/` | README 和仓库主页要用的截图 |
 | `build.py` | 构建辅助脚本（漂移检测 / 内联同步 / 新游戏骨架） |
 | `.buildignore` | 声明哪些 `games/*.html` 是独立维护、不要求在 `index.html` 里出现的 |
-| `.github/workflows/pages.yml` | GitHub Pages 自动部署 |
+| `.github/workflows/ci.yml` | 推送后跑检查与漂移检测；Pages 由仓库设置里的「从分支发布」自动构建 |
 
 ### 本地调试
 
