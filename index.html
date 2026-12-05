@@ -2392,7 +2392,7 @@
   </noscript>
   <header class="hero">
     <div class="hero-copy">
-      <span class="eyebrow"><i class="dot"></i><span id="hero-count">80 款游戏 · v1.57 · 双击即玩</span></span>
+      <span class="eyebrow"><i class="dot"></i><span id="hero-count">80 款游戏 · v1.58 · 双击即玩</span></span>
       <h1>离线小游戏合集</h1>
       <p class="welcome">欢迎您游玩此小游戏合集</p>
       <p class="lead">不用联网、不用安装、不用解压。<span id="lead-count">80</span> 款游戏完整打包在这一个文件里，双击就能玩。挑一个开始，或者把手气交给骰子。</p>
@@ -2601,7 +2601,7 @@
 
   <footer class="foot">
     <div class="foot-bottom">
-      <span>离线小游戏合集 · 单文件版 · <button class="ver-btn" id="updates-btn" type="button" title="查看更新日志">v1.57 · 更新日志</button></span>
+      <span>离线小游戏合集 · 单文件版 · <button class="ver-btn" id="updates-btn" type="button" title="查看更新日志">v1.58 · 更新日志</button> · <button class="ver-btn" id="fb-bug" type="button" title="在 GitHub 上报告问题（需 GitHub 账号）">🐛 报 Bug</button> · <button class="ver-btn" id="fb-idea" type="button" title="在 GitHub 上提建议（需 GitHub 账号）">💡 提建议</button></span>
       <span id="foot-en">80 games · 11 categories · fully offline</span>
     </div>
   </footer>
@@ -2633,6 +2633,11 @@
       <button class="sheet-close" id="updates-close" type="button" aria-label="关闭更新日志">×</button>
     </div>
     <div class="sheet-body upd-log">
+      <div class="upd-ver"><b>v1.58</b><span>2026-12-06</span></div>
+      <ul>
+        <li>页脚新增「🐛 报 Bug」「💡 提建议」两个入口：点击跳到 GitHub 新建 Issue，标题与正文自动带上当前正在玩的游戏、版本号和设备信息。</li>
+        <li>登录与提交都在 GitHub 完成，页面本身不接触任何账号或令牌，也不需要额外的后端服务；提意见需要一个 GitHub 账号。</li>
+      </ul>
       <div class="upd-ver"><b>v1.57</b><span>2026-12-06</span></div>
       <ul>
         <li>《暗潮幸存者》大型更新：
@@ -3241,6 +3246,7 @@
     <span id="play-clock" aria-live="off" title="本次游玩时长"></span>
     <span id="hint">Shift+Esc 返回 · F11 全屏 · M 点击音</span>
     <div class="bar-tools">
+      <button id="fb-game" class="tool-btn" type="button" title="就这款游戏提意见（跳转 GitHub，需 GitHub 账号）">💬 <span class="tool-label">反馈</span></button>
       <button id="rules-open" class="tool-btn" type="button" title="查看本局玩法规则">? <span class="tool-label">规则</span></button>
       <div class="tools-more" id="tools-more">
         <button id="sound-toggle" class="tool-btn" type="button" title="点击音已开（M 切换）" aria-pressed="true">♪ <span class="tool-label snd-label">点击音</span></button>
@@ -5491,6 +5497,7 @@ var FUN_LABEL = { S:'强烈推荐', A:'很值得玩', B:'值得一试', C:'一�
 
   /* ---------- 最近更新 ---------- */
   var UPDATES = [
+    { d:'12-06', type:'new', t:'页脚提意见入口', n:'新增「报 Bug」「提建议」两个按钮：跳到 GitHub 新建 Issue，自动带上当前游戏、版本与设备信息；登录与提交都由 GitHub 负责，页面不接触账号。', act:'top', cta:'回到顶部' },
     { d:'11-27', type:'opt', t:'云同步入口暂时下线', n:'邮件发信服务未就绪，先隐藏「☁ 云同步」入口，避免点击后报错；匿名游玩统计与本地存档不受影响。', act:'top', cta:'回到顶部' },
     { d:'11-27', type:'opt', t:'80 款补齐游戏截图', n:'此前只有 17 张，现在每款都有对应截图，按游戏 id 命名，README 同步说明。', act:'top', cta:'回到顶部' },
     { d:'11-27', type:'opt', t:'80 款拆成独立源码文件', n:'games/ 目录下每款一个可独立运行的文件，方便单款调试；index.html 仍是单文件发行版。', act:'top', cta:'回到顶部' },
@@ -5614,6 +5621,31 @@ var FUN_LABEL = { S:'强烈推荐', A:'很值得玩', B:'值得一试', C:'一�
     var updatesClose = document.getElementById('updates-close');
     if (updatesClose) updatesClose.addEventListener('click', function () { hideSheet(updatesSheet); });
   }
+
+  /* ---------- 提意见：跳转 GitHub 新建 Issue，登录与提交都由 GitHub 负责 ---------- */
+  var FB_NEW_ISSUE = 'https://github.com/wuzhixing12/offline-minigames/issues/new';
+  function fbCompose(kind) {
+    var inGame = document.body.classList.contains('player-open');
+    var gid = inGame ? (location.hash || '').replace(/^#/, '') : '';
+    var gname = inGame ? (document.title || '').split(' · ')[0] : '';
+    var vm = ((document.getElementById('hero-count') || {}).textContent || '').match(/v[0-9.]+/);
+    var rows = [
+      '### 哪一款', gid ? (gname + '（' + gid + '）') : '合集首页 / 整体',
+      '', '### 版本', vm ? vm[0] : '',
+      '', '### 设备', navigator.userAgent, '',
+      kind === 'bug' ? '### 发生了什么' : '### 想要什么 / 为什么', '',
+      kind === 'bug' ? '### 复现步骤' : '', kind === 'bug' ? '1. ' : ''
+    ];
+    var url = FB_NEW_ISSUE + '?title=' + encodeURIComponent((kind === 'bug' ? '[Bug] ' : '[建议] ') + (gid ? gname : '合集')) +
+              '&body=' + encodeURIComponent(rows.join('\n'));
+    window.open(url, '_blank', 'noopener');
+  }
+  var fbBug = document.getElementById('fb-bug');
+  if (fbBug) fbBug.addEventListener('click', function () { fbCompose('bug'); });
+  var fbIdea = document.getElementById('fb-idea');
+  if (fbIdea) fbIdea.addEventListener('click', function () { fbCompose('idea'); });
+  var fbGame = document.getElementById('fb-game');
+  if (fbGame) fbGame.addEventListener('click', function () { fbCompose('bug'); });
 
   var DIFF_LABELS = ['入门', '轻松', '适中', '困难', '大师'];
   var MASTER_IDS = GAMES.filter(function (g) { return (META[g.id] || {}).diff === '大师'; }).map(function (g) { return g.id; });
@@ -8454,7 +8486,7 @@ var FUN_LABEL = { S:'强烈推荐', A:'很值得玩', B:'值得一试', C:'一�
       var el = document.getElementById(id);
       if (el) el.textContent = v;
     }
-    setTxt('top-count', n + ' 款'); setTxt('hero-count', n + ' 款游戏 · v1.57 · 双击即玩');
+    setTxt('top-count', n + ' 款'); setTxt('hero-count', n + ' 款游戏 · v1.58 · 双击即玩');
     setTxt('lead-count', n);
     setTxt('rail-count', n + ' 款');
     setTxt('foot-count', n);
