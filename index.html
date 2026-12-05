@@ -1756,9 +1756,78 @@
     .acct-cur-acts{width:100%;justify-content:flex-start;}
   }
 
+  /* ====== 四部分布局分隔线 ====== */
+  .section-divider{
+    border:0;height:1px;margin:40px 0;
+    background:linear-gradient(90deg,transparent,rgba(126,224,255,.18) 30%,rgba(167,139,250,.18) 70%,transparent);
+  }
+
+  /* ====== 第三部分：挑战区（粒子星空容器） ====== */
+  .challenge-zone{
+    position:relative;overflow:hidden;border-radius:24px;
+    padding:32px 0;margin:0 -24px;
+    background:linear-gradient(180deg,rgba(7,11,20,.6),rgba(15,23,42,.8));
+    border:1px solid rgba(255,255,255,.06);
+  }
+  .challenge-zone .home-duo{padding:0 24px;}
+
+  /* ====== 第四部分：感谢游玩 ====== */
+  .thanks-zone{
+    text-align:center;padding:56px 24px 40px;
+    margin-top:8px;
+  }
+  .thanks-inner{max-width:640px;margin:0 auto;}
+  .thanks-icon{font-size:48px;margin-bottom:16px;filter:drop-shadow(0 8px 24px rgba(56,189,248,.3));}
+  .thanks-title{
+    font-size:clamp(24px,3vw,32px);font-weight:800;margin:0 0 16px;letter-spacing:.02em;
+    background:linear-gradient(100deg,#f3f8ff 4%,#7ee0ff 40%,#a78bfa 72%,#ffd166 100%);
+    background-size:180% 100%;
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    animation:heroSheen 14s ease-in-out infinite;
+  }
+  .thanks-text{color:var(--muted);font-size:15px;line-height:1.9;margin:0 0 12px;}
+  .thanks-author{color:#cfe9ff;font-size:14px;margin:0 0 24px;letter-spacing:.04em;}
+  .thanks-author strong{color:#7ee0ff;}
+  .thanks-contact{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-bottom:28px;}
+  .thanks-email{
+    display:inline-flex;align-items:center;gap:6px;padding:10px 18px;border-radius:12px;
+    font-size:14px;color:#dbe6f8;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.13);
+    text-decoration:none;transition:transform .18s ease,background .18s ease,border-color .18s ease;
+  }
+  .thanks-email:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.22);transform:translateY(-1px);}
+  .thanks-feedback{
+    display:inline-flex;align-items:center;gap:6px;padding:10px 18px;border-radius:12px;
+    font-size:14px;font-weight:700;cursor:pointer;border:1px solid transparent;
+    color:#04101c;background:linear-gradient(120deg,#5eead4,#38bdf8 45%,#818cf8);
+    box-shadow:0 10px 26px rgba(56,189,248,.28);
+    transition:transform .18s ease,box-shadow .18s ease;
+  }
+  .thanks-feedback:hover{transform:translateY(-2px);box-shadow:0 16px 34px rgba(56,189,248,.38);}
+  .thanks-data{
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;
+    padding:16px 20px;border-radius:14px;
+    background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);
+    font-size:12px;color:#7c8ba3;letter-spacing:.02em;
+  }
+  .thanks-data .data-acts{display:flex;gap:8px;}
+  .thanks-data .data-btn{
+    padding:6px 14px;border-radius:8px;font-size:12px;cursor:pointer;
+    color:#9fd8f5;background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.2);
+    transition:background .18s ease;
+  }
+  .thanks-data .data-btn:hover{background:rgba(56,189,248,.16);}
+
 </style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
 </head>
 <body class="gate-locked">
+<div id="three-bg" style="position:fixed;inset:0;z-index:0;pointer-events:none;display:none;"></div>
 <div class="entry-gate" id="entry-gate" role="dialog" aria-modal="true" aria-labelledby="entry-gate-title">
   <div class="entry-card">
     <div class="entry-mark" aria-hidden="true">?</div>
@@ -2379,35 +2448,6 @@
     </div>
   </section>
 
-  <div class="home-duo">
-  <section class="weekly" id="weekly" aria-labelledby="weekly-title">
-    <div class="weekly-main">
-      <div class="weekly-kicker">WEEKLY CHALLENGE · 本周挑战</div>
-      <div class="weekly-title" id="weekly-title">本周目标加载中</div>
-      <div class="weekly-bar"><i id="weekly-bar"></i></div>
-    </div>
-    <div class="weekly-state">
-      <b id="weekly-num">0/0</b>
-      <span id="weekly-sub">本周进度</span>
-    </div>
-  </section>
-
-  <section class="ach-show" id="ach-show" aria-label="成就进度">
-    <div class="ach-show-ico" aria-hidden="true">🏆</div>
-    <div class="ach-show-main">
-      <div class="ach-show-top">
-        <span class="ach-show-kicker">ACHIEVEMENTS</span>
-        <strong id="ach-rank">初来乍到</strong>
-        <span class="ach-show-pct" id="ach-pct">0%</span>
-      </div>
-      <div class="ach-show-bar"><i id="ach-show-bar"></i></div>
-      <p class="ach-show-note" id="ach-show-note">已解锁 0 / 30 · 下一个：初次见面</p>
-    </div>
-    <div class="ach-show-badges" id="ach-show-badges" aria-hidden="true"></div>
-    <button class="ach-show-open" id="ach-show-open" type="button" aria-haspopup="dialog">查看成就</button>
-  </section>
-  </div>
-
   <section class="updates" aria-labelledby="updates-head">
     <div class="section-head">
       <h2 id="updates-head"><span class="cat-ico" aria-hidden="true">🆕</span>最近更新</h2>
@@ -2417,6 +2457,46 @@
     <div class="upd-rail" id="upd-rail"></div>
   </section>
 
+  <!-- ====== 第一部分结束 ====== -->
+  <hr class="section-divider" aria-hidden="true">
+
+  <!-- ====== 第二部分：每周挑战 + 成就系统（粒子星空在此显示） ====== -->
+  <section class="challenge-zone" id="challenge-zone">
+    <div id="three-bg-challenge" style="position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;border-radius:inherit;"></div>
+    <div class="home-duo" style="position:relative;z-index:1;">
+    <section class="weekly" id="weekly" aria-labelledby="weekly-title">
+      <div class="weekly-main">
+        <div class="weekly-kicker">WEEKLY CHALLENGE · 本周挑战</div>
+        <div class="weekly-title" id="weekly-title">本周目标加载中</div>
+        <div class="weekly-bar"><i id="weekly-bar"></i></div>
+      </div>
+      <div class="weekly-state">
+        <b id="weekly-num">0/0</b>
+        <span id="weekly-sub">本周进度</span>
+      </div>
+    </section>
+
+    <section class="ach-show" id="ach-show" aria-label="成就进度">
+      <div class="ach-show-ico" aria-hidden="true">🏆</div>
+      <div class="ach-show-main">
+        <div class="ach-show-top">
+          <span class="ach-show-kicker">ACHIEVEMENTS</span>
+          <strong id="ach-rank">初来乍到</strong>
+          <span class="ach-show-pct" id="ach-pct">0%</span>
+        </div>
+        <div class="ach-show-bar"><i id="ach-show-bar"></i></div>
+        <p class="ach-show-note" id="ach-show-note">已解锁 0 / 30 · 下一个：初次见面</p>
+      </div>
+      <div class="ach-show-badges" id="ach-show-badges" aria-hidden="true"></div>
+      <button class="ach-show-open" id="ach-show-open" type="button" aria-haspopup="dialog">查看成就</button>
+    </section>
+    </div>
+  </section>
+
+  <!-- ====== 第二部分结束 ====== -->
+  <hr class="section-divider" aria-hidden="true">
+
+  <!-- ====== 第三部分：游戏列表 ====== -->
   <div class="browse">
     <aside class="cat-rail" aria-label="分类导航">
       <div class="rail-head"><span>分类</span><span id="rail-count">80 款</span></div>
@@ -2495,40 +2575,34 @@
     </div>
   </div>
 
+  <!-- ====== 第三部分结束 ====== -->
+  <hr class="section-divider" aria-hidden="true">
+
+  <!-- ====== 第四部分：反馈与感谢游玩 ====== -->
+  <section class="thanks-zone" id="thanks-zone">
+    <div class="thanks-inner">
+      <div class="thanks-icon" aria-hidden="true">🎮</div>
+      <h2 class="thanks-title">感谢你的游玩</h2>
+      <p class="thanks-text">这 <span id="thanks-count">80</span> 款小游戏，全靠 AI 辅助完成。没有服务器、没有追踪、没有广告——只有一个纯粹的离线游戏合集，希望能给你带来片刻的快乐。</p>
+      <p class="thanks-author">创作者：<strong>雾之行</strong></p>
+      <div class="thanks-contact">
+        <a href="mailto:2416368949@qq.com" class="thanks-email">📧 2416368949@qq.com</a>
+        <button class="thanks-feedback" id="feedback-btn-2" type="button">💬 反馈 / 报错 / 建议</button>
+      </div>
+      <div class="thanks-data">
+        <span>数据只留在本机 · 不上传任何信息</span>
+        <div class="data-acts">
+          <button class="data-btn" id="export-data-2" type="button">导出存档</button>
+          <button class="data-btn" id="import-data-2" type="button">导入存档</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <footer class="foot">
-    <div class="foot-grid">
-      <div>
-        <h4>单文件 · 真离线</h4>
-        <p><span id="foot-count">80</span> 款游戏的全部源码（HTML / CSS / JS）完整内嵌在这一个文件里，不读取任何本地目录，也不加载任何网络资源。换台电脑玩，只需要拷走这一个 HTML 文件。</p>
-      </div>
-      <div>
-        <h4>操作提示</h4>
-        <p><b>Shift+Esc</b> 退出游戏 · <b>Esc</b> 在列表页清空筛选 · <b>/</b> 聚焦搜索 · <b>R</b> 随机一局 · <b>F</b> 切换收藏 · <b>M</b> 开关界面音效 · <b>← → ↑ ↓</b> 在卡片间切换、<b>Enter</b> 开始 · 每张卡片上的<b>规则</b>按钮可以先看玩法，游戏中顶部栏也有<b>规则</b>；顶部还能随时<b>重开</b>或<b>全屏</b>。手机竖屏空间有限，部分游戏建议<b>横屏游玩</b>。</p>
-      </div>
-      <div>
-        <h4>数据只留在本机</h4>
-        <p>收藏、游玩次数、游玩时长、成就、进度和最近记录都存放在浏览器的 localStorage 里，不上传任何数据。清理浏览器数据会清空，建议定期导出存档备份。</p>
-      </div>
-    </div>
-    <div class="data-bar">
-      <span class="data-note">收藏、成就、进度、游玩记录和时长只保存在本机。换电脑前先导出存档，到新设备导入即可恢复。</span>
-      <div class="data-acts">
-        <button class="data-btn" id="export-data" type="button">导出存档</button>
-        <button class="data-btn" id="import-data" type="button">导入存档</button>
-        <input id="import-file" type="file" accept=".json,application/json" hidden>
-      </div>
-      <span class="data-status" id="data-status" role="status"></span>
-    </div>
     <div class="foot-bottom">
       <span>离线小游戏合集 · 单文件版 · <button class="ver-btn" id="updates-btn" type="button" title="查看更新日志">v1.50.5 · 更新日志</button></span>
       <span id="foot-en">80 games · 11 categories · fully offline</span>
-    </div>
-    <div class="foot-contact">
-      <span class="fc-author">创作者：雾之行</span>
-      <span class="fc-sep" aria-hidden="true"></span>
-      <span class="fc-label">联系方式</span>
-      <a href="mailto:2416368949@qq.com" aria-label="发送邮件到 2416368949@qq.com">2416368949@qq.com</a>
-      <button class="fc-feedback" id="feedback-btn" type="button" title="反馈问题或提出修改建议">反馈 / 报错</button>
     </div>
   </footer>
 </div>
@@ -6642,6 +6716,61 @@ var FUN_LABEL = { S:'强烈推荐', A:'很值得玩', B:'值得一试', C:'一�
     });
   }
 
+  /* ---------- 第四部分按钮桥接：让新 ID 代理到原始逻辑 ---------- */
+  var exportBtn2 = document.getElementById('export-data-2');
+  if (exportBtn2 && exportBtn) exportBtn2.addEventListener('click', function () { exportBtn.click(); });
+  var importBtn2 = document.getElementById('import-data-2');
+  if (importBtn2 && importBtn) importBtn2.addEventListener('click', function () { importBtn.click(); });
+  var feedbackBtn2 = document.getElementById('feedback-btn-2');
+  if (feedbackBtn2) feedbackBtn2.addEventListener('click', function () {
+    var fb = document.getElementById('feedback-btn');
+    if (fb) fb.click();
+  });
+  /* 保留隐藏的 import-file input（原 footer 已移除，需要重新创建） */
+  if (!document.getElementById('import-file')) {
+    var hf = document.createElement('input');
+    hf.id = 'import-file'; hf.type = 'file'; hf.accept = '.json,application/json'; hf.hidden = true;
+    document.body.appendChild(hf);
+    /* 重新绑定 importFile 变量 */
+    var importFile2 = hf;
+    if (importBtn) {
+      importBtn.onclick = function () { importFile2.click(); };
+      importFile2.addEventListener('change', function () {
+        var f = importFile2.files && importFile2.files[0];
+        if (!f) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          try {
+            var raw = JSON.parse(String(reader.result));
+            var d = raw && raw.data ? raw.data : raw;
+            if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('文件结构不正确');
+            if (Array.isArray(d.favs)) localStorage.setItem(FAV_KEY, JSON.stringify(d.favs));
+            if (Array.isArray(d.recent)) localStorage.setItem(RECENT_KEY, JSON.stringify(d.recent));
+            if (d.stats && typeof d.stats === 'object') localStorage.setItem(STATS_KEY, JSON.stringify(d.stats));
+            if (d.prog && typeof d.prog === 'object') localStorage.setItem(PROG_KEY, JSON.stringify(d.prog));
+            if (d.ach && typeof d.ach === 'object') localStorage.setItem(ACH_KEY, JSON.stringify(d.ach));
+            if (d.daily && typeof d.daily === 'object') localStorage.setItem(DAILY_KEY, JSON.stringify(d.daily));
+            if (d.view) localStorage.setItem(VIEW_KEY, d.view);
+            if (d.filter && typeof d.filter === 'object') localStorage.setItem(FILTER_KEY, JSON.stringify(d.filter));
+            if (d.favGroups && typeof d.favGroups === 'object' && !Array.isArray(d.favGroups)) localStorage.setItem(FAVGROUP_KEY, JSON.stringify(d.favGroups));
+            if (Array.isArray(d.favOrder)) localStorage.setItem(FAVORDER_KEY, JSON.stringify(d.favOrder));
+            if (d.prefs && typeof d.prefs === 'object' && !Array.isArray(d.prefs)) localStorage.setItem(PREFS_KEY, JSON.stringify(d.prefs));
+            if (Array.isArray(d.searches)) localStorage.setItem(SEARCH_KEY, JSON.stringify(d.searches));
+            if (d.scores && typeof d.scores === 'object' && !Array.isArray(d.scores)) localStorage.setItem(SCORE_KEY, JSON.stringify(d.scores));
+            if (d.week && typeof d.week === 'object' && !Array.isArray(d.week)) localStorage.setItem(WEEK_KEY, JSON.stringify(d.week));
+            if (d.rest && typeof d.rest === 'object' && !Array.isArray(d.rest)) localStorage.setItem(REST_KEY, JSON.stringify(d.rest));
+            dataStatus('导入成功，正在刷新页面…');
+            setTimeout(function () { location.reload(); }, 600);
+          } catch (err) {
+            dataStatus('导入失败：' + (err && err.message ? err.message : '文件格式不正确'));
+          }
+          importFile2.value = '';
+        };
+        reader.readAsText(f);
+      });
+    }
+  }
+
   /* ================= 反馈 / 报错 ================= */
 
   var feedbackModal = document.getElementById('feedback-modal');
@@ -8277,6 +8406,7 @@ var FUN_LABEL = { S:'强烈推荐', A:'很值得玩', B:'值得一试', C:'一�
     setTxt('lead-count', n);
     setTxt('rail-count', n + ' 款');
     setTxt('foot-count', n);
+    setTxt('thanks-count', n);
     setTxt('foot-en', n + ' games · ' + c + ' categories · fully offline');
     var md = document.querySelector('meta[name="description"]');
     if (md) md.setAttribute('content', n + ' 款小游戏，全部完整内嵌在单个 HTML 文件里，完全离线可玩。');
@@ -8819,6 +8949,253 @@ var FUN_LABEL = { S:'强烈推荐', A:'很值得玩', B:'值得一试', C:'一�
       }
     }
   } catch (e) {}
+})();
+</script>
+
+<script type="module">
+/* ====== Three.js 增强层 · 粒子星空（仅在第三部分挑战区显示） ====== */
+(async function () {
+  var container = document.getElementById('three-bg-challenge');
+  if (!container) return;
+
+  /* 优雅降级：如果 importmap/CDN 不可用，保持纯 CSS 背景 */
+  var THREE;
+  try {
+    THREE = await import('three');
+  } catch (e) {
+    console.warn('[Three.js] CDN load failed, keeping CSS background.', e);
+    return;
+  }
+
+  /* ---------- 基础设置（尺寸跟随容器） ---------- */
+  var rect = container.getBoundingClientRect();
+  var W = rect.width || window.innerWidth;
+  var H = rect.height || 300;
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(60, W / H, 0.1, 1000);
+  camera.position.z = 100;
+
+  var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setSize(W, H);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setClearColor(0x000000, 0);
+  container.appendChild(renderer.domElement);
+
+  /* ---------- 鼠标追踪 ---------- */
+  var mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+  document.addEventListener('mousemove', function (e) {
+    mouse.tx = (e.clientX / W - 0.5) * 2;
+    mouse.ty = (e.clientY / H - 0.5) * 2;
+  }, { passive: true });
+
+  /* ---------- 1. 粒子星空（3000颗，多层深度） ---------- */
+  var starCount = 3000;
+  var starGeo = new THREE.BufferGeometry();
+  var starPos = new Float32Array(starCount * 3);
+  var starSizes = new Float32Array(starCount);
+  var starColors = new Float32Array(starCount * 3);
+  var palette = [
+    [0.88, 0.93, 1.0],   /* 冷白 */
+    [0.74, 0.88, 1.0],   /* 淡蓝 */
+    [0.87, 0.84, 1.0],   /* 淡紫 */
+    [1.0, 0.92, 0.78],   /* 暖黄 */
+    [0.65, 0.92, 0.88],  /* 薄荷 */
+  ];
+  for (var i = 0; i < starCount; i++) {
+    starPos[i * 3]     = (Math.random() - 0.5) * 300;
+    starPos[i * 3 + 1] = (Math.random() - 0.5) * 200;
+    starPos[i * 3 + 2] = (Math.random() - 0.5) * 200 - 50;
+    starSizes[i] = Math.random() * 2.5 + 0.3;
+    var c = palette[Math.floor(Math.random() * palette.length)];
+    starColors[i * 3]     = c[0];
+    starColors[i * 3 + 1] = c[1];
+    starColors[i * 3 + 2] = c[2];
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  starGeo.setAttribute('size', new THREE.BufferAttribute(starSizes, 1));
+  starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+
+  var starMat = new THREE.PointsMaterial({
+    size: 1.2, vertexColors: true, transparent: true, opacity: 0.85,
+    sizeAttenuation: true, blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  var stars = new THREE.Points(starGeo, starMat);
+  scene.add(stars);
+
+  /* ---------- 2. 星云光雾（3个大球体模拟 CSS orb） ---------- */
+  var nebulaGroup = new THREE.Group();
+  var nebulaData = [
+    { color: 0x0ea5e9, x: -60, y: 40, z: -80, s: 55, o: 0.06 },
+    { color: 0x8b5cf6, x: 65, y: 30, z: -90, s: 50, o: 0.05 },
+    { color: 0x2dd4bf, x: 0, y: -50, z: -70, s: 48, o: 0.04 }
+  ];
+  nebulaData.forEach(function (d) {
+    var geo = new THREE.SphereGeometry(d.s, 24, 24);
+    var mat = new THREE.MeshBasicMaterial({
+      color: d.color, transparent: true, opacity: d.o,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    var mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(d.x, d.y, d.z);
+    mesh.userData = { baseX: d.x, baseY: d.y, phase: Math.random() * Math.PI * 2 };
+    nebulaGroup.add(mesh);
+  });
+  scene.add(nebulaGroup);
+
+  /* ---------- 3. 流星（偶尔划过） ---------- */
+  var meteors = [];
+  function spawnMeteor() {
+    var geo = new THREE.BufferGeometry();
+    var pts = new Float32Array(6);
+    var sx = (Math.random() - 0.3) * 200;
+    var sy = 60 + Math.random() * 40;
+    pts[0] = sx; pts[1] = sy; pts[2] = -30;
+    pts[3] = sx - 15; pts[4] = sy - 8; pts[5] = -30;
+    geo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+    var mat = new THREE.LineBasicMaterial({
+      color: 0xffffff, transparent: true, opacity: 0.7,
+      blending: THREE.AdditiveBlending
+    });
+    var line = new THREE.Line(geo, mat);
+    line.userData = { vx: -1.5 - Math.random(), vy: -0.8 - Math.random() * 0.5, life: 1.0 };
+    scene.add(line);
+    meteors.push(line);
+  }
+
+  /* ---------- CSS 星点保留给其他部分，Three.js 仅在挑战区 ---------- */
+
+  /* ---------- 动画循环 ---------- */
+  var clock = new THREE.Clock();
+  var meteorTimer = 0;
+
+  function animate() {
+    requestAnimationFrame(animate);
+    var t = clock.getElapsedTime();
+    var dt = clock.getDelta();
+
+    /* 鼠标平滑插值 */
+    mouse.x += (mouse.tx - mouse.x) * 0.04;
+    mouse.y += (mouse.ty - mouse.y) * 0.04;
+
+    /* 星空缓慢旋转 + 鼠标视差 */
+    stars.rotation.y = t * 0.015 + mouse.x * 0.08;
+    stars.rotation.x = mouse.y * 0.05;
+
+    /* 星云漂移 */
+    nebulaGroup.children.forEach(function (m) {
+      m.position.x = m.userData.baseX + Math.sin(t * 0.3 + m.userData.phase) * 8 + mouse.x * 12;
+      m.position.y = m.userData.baseY + Math.cos(t * 0.25 + m.userData.phase) * 6 + mouse.y * 8;
+    });
+
+    /* 流星 */
+    meteorTimer += dt || 0.016;
+    if (meteorTimer > 3 + Math.random() * 5) {
+      spawnMeteor();
+      meteorTimer = 0;
+    }
+    for (var mi = meteors.length - 1; mi >= 0; mi--) {
+      var m = meteors[mi];
+      m.position.x += m.userData.vx;
+      m.position.y += m.userData.vy;
+      m.userData.life -= 0.012;
+      m.material.opacity = m.userData.life * 0.7;
+      if (m.userData.life <= 0) {
+        scene.remove(m);
+        m.geometry.dispose();
+        m.material.dispose();
+        meteors.splice(mi, 1);
+      }
+    }
+
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  /* ---------- 响应式（跟随容器尺寸） ---------- */
+  var resizeObserver = new ResizeObserver(function () {
+    var r = container.getBoundingClientRect();
+    W = r.width || window.innerWidth;
+    H = r.height || 300;
+    camera.aspect = W / H;
+    camera.updateProjectionMatrix();
+    renderer.setSize(W, H);
+  });
+  resizeObserver.observe(container);
+
+  /* ---------- 性能：页面不可见时暂停 ---------- */
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) clock.stop(); else clock.start();
+  });
+
+  console.log('[Three.js] ✨ Particle starfield + nebula + meteors initialized.');
+})();
+</script>
+
+<script>
+/* ====== 游戏卡片 3D 悬浮倾斜 + 光泽跟随 ====== */
+(function () {
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if ('ontouchstart' in window && window.innerWidth < 768) return; /* 移动端跳过 */
+
+  var MAX_TILT = 8;   /* 最大倾斜角度 */
+  var GLOW_SIZE = 180; /* 光泽半径 px */
+
+  function initCard(card) {
+    if (card._tiltInit) return;
+    card._tiltInit = true;
+    card.style.transformStyle = 'preserve-3d';
+    card.style.willChange = 'transform';
+
+    /* 创建光泽层 */
+    var glow = document.createElement('div');
+    glow.className = 'card-tilt-glow';
+    glow.style.cssText = 'position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:4;opacity:0;transition:opacity .25s ease;background:radial-gradient(' + GLOW_SIZE + 'px circle at 50% 50%,rgba(255,255,255,.12),transparent 70%);';
+    card.appendChild(glow);
+
+    card.addEventListener('mouseenter', function () {
+      card.style.transition = 'transform .12s ease-out, border-color .2s ease, box-shadow .2s ease, background .2s ease';
+      glow.style.opacity = '1';
+    });
+
+    card.addEventListener('mousemove', function (e) {
+      var rect = card.getBoundingClientRect();
+      var x = e.clientX - rect.left;
+      var y = e.clientY - rect.top;
+      var cx = rect.width / 2;
+      var cy = rect.height / 2;
+      var rotateY = ((x - cx) / cx) * MAX_TILT;
+      var rotateX = -((y - cy) / cy) * MAX_TILT;
+      card.style.transform = 'perspective(600px) rotateX(' + rotateX.toFixed(2) + 'deg) rotateY(' + rotateY.toFixed(2) + 'deg) translateY(-6px) scale(1.02)';
+      glow.style.background = 'radial-gradient(' + GLOW_SIZE + 'px circle at ' + x + 'px ' + y + 'px, rgba(255,255,255,.15), transparent 70%)';
+    });
+
+    card.addEventListener('mouseleave', function () {
+      card.style.transition = 'transform .4s cubic-bezier(.2,.7,.2,1), border-color .2s ease, box-shadow .2s ease, background .2s ease';
+      card.style.transform = '';
+      glow.style.opacity = '0';
+    });
+  }
+
+  function scanCards() {
+    var cards = document.querySelectorAll('.card[data-id]');
+    for (var i = 0; i < cards.length; i++) initCard(cards[i]);
+  }
+
+  /* 初始扫描 + MutationObserver 监听动态添加的卡片 */
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', scanCards);
+  } else {
+    scanCards();
+  }
+
+  var observer = new MutationObserver(function (mutations) {
+    for (var i = 0; i < mutations.length; i++) {
+      if (mutations[i].addedNodes.length) { scanCards(); break; }
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+
+  console.log('[Card Tilt] ✨ 3D hover tilt + glow initialized.');
 })();
 </script>
 
