@@ -1224,6 +1224,27 @@
   } catch (e) {}
   function bestFor(m) { return bests[m] || 0; }
 
+  /* ========== game-feel：音频反馈 ========== */
+  var audio = null;
+  function beep(freq, dur, type, vol, slide) {
+    try {
+      if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === 'suspended') audio.resume();
+      var o = audio.createOscillator(), g = audio.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, audio.currentTime);
+      if (slide) o.frequency.linearRampToValueAtTime(Math.max(30, freq + slide), audio.currentTime + dur);
+      g.gain.setValueAtTime(vol || 0.035, audio.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
+      o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + dur);
+    } catch (e) {}
+  }
+  function foundSfx() { beep(520, .06, 'triangle', .05, 160); setTimeout(function(){ beep(660, .09, 'triangle', .05, 0); }, 70); }
+  function wrongSfx() { beep(150, .2, 'square', .05, -40); }
+  function hintSfx()  { beep(420, .08, 'sine', .045, -60); }
+  function bonusSfx() { beep(523, .1, 'triangle', .05, 0); setTimeout(function(){ beep(659, .1, 'triangle', .05, 0); }, 110); setTimeout(function(){ beep(784, .18, 'triangle', .05, 0); }, 220); }
+  function timeupSfx(){ beep(330, .14, 'sine', .05, 0); setTimeout(function(){ beep(247, .22, 'sine', .05, 0); }, 150); }
+
   function fmtTime(ms) {
     return Math.max(0, ms / 1000).toFixed(1);
   }
@@ -1502,6 +1523,7 @@
       hintIdx = -1;
       renderAll();
       updateHud();
+      foundSfx();
       setStatus('找到一处 · +100 · 还剩 ' + (diffCount - foundCount()) + ' 处');
       if (foundCount() >= diffCount) completeLevel();
     } else {
@@ -1523,6 +1545,7 @@
     deadline = Date.now() + left;
     frozenLeft = left;
     timeEl.textContent = fmtTime(left);
+    wrongSfx();
     setStatus('这里没有不同 · -2 秒');
     clearTimeout(shakeTimerA);
     clearTimeout(shakeTimerB);
@@ -1533,6 +1556,7 @@
 
   function useHint() {
     if (!playing || paused || over) return;
+    hintSfx();
     var candidates = [];
     for (var i = 0; i < diffs.length; i++) if (!found[i]) candidates.push(i);
     if (!candidates.length) return;
@@ -1557,6 +1581,7 @@
     paused = false;
     clearTimeout(hintTimer);
     hintIdx = -1;
+    bonusSfx();
     var left = Math.max(0, deadline - Date.now());
     var bonus = 200 + Math.round(left / 1000) * 5;
     score += bonus;
@@ -1593,6 +1618,7 @@
     over = true;
     clearTimeout(hintTimer);
     hintIdx = -1;
+    if (reason === 'timeup') timeupSfx(); else bonusSfx();
     clearProgress();
     if (score > bestFor(mode)) {
       bests[mode] = score;
