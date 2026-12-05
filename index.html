@@ -121258,6 +121258,29 @@ button:focus-visible{outline:2px solid rgba(94,234,212,0.72);outline-offset:2px}
   .cell.hint .hint-dot{transform:translate(-50%,-50%) scale(1);opacity:.92;animation:hintPulse 1.2s ease-in-out infinite;}
   @keyframes hintPulse{0%,100%{opacity:.5;}50%{opacity:1;}}
 
+  /* ====== game-feel：落子数字飘字 ====== */
+  .pop{
+    position:fixed;z-index:99;pointer-events:none;font-weight:900;font-size:18px;
+    color:#6ee7b7;text-shadow:0 2px 8px rgba(52,211,153,.55),0 0 1px #000;
+    transform:translate(-50%,-50%);animation:popFloat .9s cubic-bezier(.2,.8,.3,1) forwards;
+  }
+  .pop.flip{color:#fbbf24;text-shadow:0 2px 8px rgba(251,191,36,.6),0 0 1px #000;}
+  .pop.crit{color:#f472b6;font-size:22px;text-shadow:0 3px 12px rgba(244,114,182,.6),0 0 1px #000;}
+  @keyframes popFloat{
+    0%{opacity:0;transform:translate(-50%,-30%) scale(.6);}
+    14%{opacity:1;transform:translate(-50%,-55%) scale(1.15);}
+    30%{transform:translate(-50%,-72%) scale(1);}
+    100%{opacity:0;transform:translate(-50%,-150%) scale(.9);}
+  }
+  /* ====== game-feel：轻屏震动（屏幕容器） ====== */
+  .stage.shake-screen{animation:screenShake .32s ease;}
+  @keyframes screenShake{
+    0%,100%{transform:translate(0,0);}20%{transform:translate(-3px,2px);}
+    40%{transform:translate(3px,-2px);}60%{transform:translate(-2px,-1px);}80%{transform:translate(2px,1px);}
+  }
+  /* ====== 可及性：状态朗读 ====== */
+  .status[aria-live]{min-height:22px;}
+
   .panel{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
   .status{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);min-height:22px;}
   .status .turn-dot{width:9px;height:9px;border-radius:50%;background:#38bdf8;box-shadow:0 0 9px rgba(56,189,248,.6);flex:0 0 auto;}
@@ -121377,7 +121400,7 @@ button:focus-visible{outline:2px solid rgba(52,211,153,0.72);outline-offset:2px}
   </div>
 
   <div class="panel">
-    <div class="status" id="status"><i class="turn-dot"></i><span>轮到你落子</span></div>
+    <div class="status" id="status" aria-live="polite"><i class="turn-dot"></i><span>轮到你落子</span></div>
     <div class="actions">
       <button class="btn ghost" id="hintBtn">提示：开</button>
       <button class="btn ghost" id="undo">悔棋</button>
@@ -121422,6 +121445,47 @@ button:focus-visible{outline:2px solid rgba(52,211,153,0.72);outline-offset:2px}
   var hintBtn = document.getElementById('hintBtn');
   var undoBtn = document.getElementById('undo');
   var newBtn = document.getElementById('newgame');
+  var stageEl = document.querySelector('.stage');
+
+  /* ---------- game-feel：音频反馈 ---------- */
+  var audio = null;
+  function beep(freq, dur, type, vol, slide) {
+    try {
+      if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === 'suspended') audio.resume();
+      var o = audio.createOscillator(), g = audio.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, audio.currentTime);
+      if (slide) o.frequency.linearRampToValueAtTime(Math.max(30, freq + slide), audio.currentTime + dur);
+      g.gain.setValueAtTime(vol || 0.035, audio.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
+      o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + dur);
+    } catch (e) {}
+  }
+  function clickSfx()  { beep(220, .05, 'triangle', .05, 60); beep(660, .04, 'triangle', .03, 0); }
+  function flipSfx(n)  { beep(430, .05, 'triangle', .045, -60); if (n >= 4) beep(560, .06, 'sine', .04, 80); }
+  function badSfx()    { beep(140, .14, 'square', .05, -30); }
+  function undoSfx()   { beep(300, .06, 'sine', .04, -90); beep(180, .08, 'sine', .04, -40); }
+  function aiPlaceSfx(){ beep(360, .05, 'sine', .04, -50); }
+  function winSfx()    { beep(523, .12, 'triangle', .05, 0); setTimeout(function(){ beep(659, .12, 'triangle', .05, 0); }, 120); setTimeout(function(){ beep(784, .18, 'triangle', .05, 0); }, 240); }
+  function loseSfx()   { beep(330, .12, 'sine', .04, 0); setTimeout(function(){ beep(247, .2, 'sine', .04, 0); }, 140); }
+  function drawSfx()   { beep(392, .1, 'sine', .04, 0); setTimeout(function(){ beep(494, .14, 'sine', .04, 0); }, 130); }
+
+  /* ---------- game-feel：数字飘字 + 震屏 ---------- */
+  function popText(x, y, text, cls) {
+    var el = document.createElement('div');
+    el.className = 'pop' + (cls ? ' ' + cls : '');
+    el.textContent = text;
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    document.body.appendChild(el);
+    setTimeout(function () { el.remove(); }, 950);
+  }
+  function shakeScreen() {
+    stageEl.classList.remove('shake-screen');
+    void stageEl.offsetWidth;
+    stageEl.classList.add('shake-screen');
+  }
 
   var board = [];
   var turn = 1;            // 1 black (player), 2 white (AI)
@@ -121448,11 +121512,11 @@ button:focus-visible{outline:2px solid rgba(52,211,153,0.72);outline-offset:2px}
       var dr = DIRS[d][0], dc = DIRS[d][1];
       var rr = r + dr, cc = c + dc;
       var line = [];
-      while (rr >= 0 &amp;&amp; rr < 8 &amp;&amp; cc >= 0 &amp;&amp; cc < 8 &amp;&amp; b[idx(rr, cc)] === other(color)) {
+      while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && b[idx(rr, cc)] === other(color)) {
         line.push(idx(rr, cc));
         rr += dr; cc += dc;
       }
-      if (line.length &amp;&amp; rr >= 0 &amp;&amp; rr < 8 &amp;&amp; cc >= 0 &amp;&amp; cc < 8 &amp;&amp; b[idx(rr, cc)] === color) {
+      if (line.length && rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && b[idx(rr, cc)] === color) {
         out = out.concat(line);
       }
     }
@@ -121544,7 +121608,7 @@ button:focus-visible{outline:2px solid rgba(52,211,153,0.72);outline-offset:2px}
   }
   function cornerBonus(m) {
     var r = m.r, c = m.c;
-    return ((r === 0 || r === 7) &amp;&amp; (c === 0 || c === 7)) ? 8 : 0;
+    return ((r === 0 || r === 7) && (c === 0 || c === 7)) ? 8 : 0;
   }
 
   function build() {
@@ -121563,7 +121627,7 @@ button:focus-visible{outline:2px solid rgba(52,211,153,0.72);outline-offset:2px}
   }
 
   function paint(animateFlips) {
-    var legal = (!over &amp;&amp; turn === 1) ? legalMoves(board, 1) : [];
+    var legal = (!over && turn === 1) ? legalMoves(board, 1) : [];
     var legalSet = {};
     for (var i = 0; i < legal.length; i++) legalSet[legal[i].i] = true;
 
@@ -121577,7 +121641,7 @@ button:focus-visible{outline:2px solid rgba(52,211,153,0.72);outline-offset:2px}
         disc.classList.add('show');
         disc.classList.toggle('black', v === 1);
         disc.classList.toggle('white', v === 2);
-        if (animateFlips &amp;&amp; changed &amp;&amp; prev) {
+        if (animateFlips && changed && prev) {
           disc.classList.remove('flip');
           void disc.offsetWidth;
           disc.style.animationDelay = ((k % 8) * 14) + 'ms';
@@ -121590,8 +121654,8 @@ button:focus-visible{outline:2px solid rgba(52,211,153,0.72);outline-offset:2px}
       cell.dataset.v = String(v);
 
       cell.classList.toggle('last', k === lastMove);
-      cell.classList.toggle('hint', hintsOn &amp;&amp; !!legalSet[k]);
-      cell.classList.toggle('playable', !over &amp;&amp; turn === 1 &amp;&amp; !!legalSet[k]);
+      cell.classList.toggle('hint', hintsOn && !!legalSet[k]);
+      cell.classList.toggle('playable', !over && turn === 1 && !!legalSet[k]);
     }
 
     blackEl.textContent = count(board, 1);
@@ -121634,6 +121698,7 @@ button:focus-visible{outline:2px solid rgba(52,211,153,0.72);outline-offset:2px}
       var cell = cells[i];
       cell.classList.add('shake');
       setTimeout(function () { cell.classList.remove('shake'); }, 320);
+      badSfx();
       setStatus('这里不能落子，找一个提示点', false);
       return;
     }
@@ -121645,6 +121710,16 @@ button:focus-visible{outline:2px solid rgba(52,211,153,0.72);outline-offset:2px}
     lastMove = i;
     turn = 2;
     paint(true);
+    // game-feel：落子反馈 —— 数字飘字 + 音效 + 大翻转震屏
+    clickSfx();
+    if (f.length) {
+      var rect = cells[i].getBoundingClientRect();
+      var px = rect.left + rect.width / 2, py = rect.top + rect.height / 2;
+      var cls = f.length >= 4 ? 'crit' : (f.length >= 2 ? 'flip' : '');
+      popText(px, py, '+' + f.length, cls);
+      flipSfx(f.length);
+      if (f.length >= 4) shakeScreen();
+    }
     setStatus('电脑思考中…', true);
     aiTimer = setTimeout(aiTurn, 320);
   }
@@ -121666,9 +121741,10 @@ button:focus-visible{outline:2px solid rgba(52,211,153,0.72);outline-offset:2px}
     turn = 1;
     thinking = false;
     paint(true);
+    aiPlaceSfx();
     var pm = legalMoves(board, 1);
     var am = legalMoves(board, 2);
-    if (!pm.length &amp;&amp; !am.length) {
+    if (!pm.length && !am.length) {
       finish();
       return;
     }
@@ -121690,6 +121766,9 @@ button:focus-visible{outline:2px solid rgba(52,211,153,0.72);outline-offset:2px}
     var b = count(board, 1), w = count(board, 2);
     var won = b > w;
     var draw = b === w;
+    if (draw) drawSfx();
+    else if (won) winSfx();
+    else loseSfx();
     if (won) {
       streak++;
       if (streak > best) {
@@ -121725,6 +121804,7 @@ button:focus-visible{outline:2px solid rgba(52,211,153,0.72);outline-offset:2px}
   function undo() {
     if (!history.length) return;
     clearTimeout(aiTimer);
+    undoSfx();
     var h = history.pop();
     board = h.board;
     turn = 1;
@@ -140517,11 +140597,32 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
 
   try {
     var savedBest = JSON.parse(localStorage.getItem(BEST_KEY) || '{}');
-    if (savedBest &amp;&amp; typeof savedBest === 'object') {
+    if (savedBest && typeof savedBest === 'object') {
       DIFF_ORDER.forEach(function (m) { bests[m] = Math.max(0, parseInt(savedBest[m], 10) || 0); });
     }
   } catch (e) {}
   function bestFor(m) { return bests[m] || 0; }
+
+  /* ========== game-feel：音频反馈 ========== */
+  var audio = null;
+  function beep(freq, dur, type, vol, slide) {
+    try {
+      if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === 'suspended') audio.resume();
+      var o = audio.createOscillator(), g = audio.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, audio.currentTime);
+      if (slide) o.frequency.linearRampToValueAtTime(Math.max(30, freq + slide), audio.currentTime + dur);
+      g.gain.setValueAtTime(vol || 0.035, audio.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
+      o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + dur);
+    } catch (e) {}
+  }
+  function foundSfx() { beep(520, .06, 'triangle', .05, 160); setTimeout(function(){ beep(660, .09, 'triangle', .05, 0); }, 70); }
+  function wrongSfx() { beep(150, .2, 'square', .05, -40); }
+  function hintSfx()  { beep(420, .08, 'sine', .045, -60); }
+  function bonusSfx() { beep(523, .1, 'triangle', .05, 0); setTimeout(function(){ beep(659, .1, 'triangle', .05, 0); }, 110); setTimeout(function(){ beep(784, .18, 'triangle', .05, 0); }, 220); }
+  function timeupSfx(){ beep(330, .14, 'sine', .05, 0); setTimeout(function(){ beep(247, .22, 'sine', .05, 0); }, 150); }
 
   function fmtTime(ms) {
     return Math.max(0, ms / 1000).toFixed(1);
@@ -140601,14 +140702,14 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
   function makeDiffs(sc, count) {
     var objs = sc.objects, picks = [], attempt, gap, i, j;
     var gaps = [26, 12, 0];
-    for (attempt = 0; attempt < gaps.length &amp;&amp; picks.length < count; attempt++) {
+    for (attempt = 0; attempt < gaps.length && picks.length < count; attempt++) {
       gap = gaps[attempt];
       var cand = [];
       for (i = 0; i < objs.length; i++) {
         var o = objs[i];
-        var inside = o.x - o.s * 0.7 > 10 &amp;&amp; o.x + o.s * 0.7 < 390 &amp;&amp;
-                     o.y - o.s * 0.7 > 10 &amp;&amp; o.y + o.s * 0.7 < 290;
-        if (attempt === 0 &amp;&amp; !inside) continue;
+        var inside = o.x - o.s * 0.7 > 10 && o.x + o.s * 0.7 < 390 &&
+                     o.y - o.s * 0.7 > 10 && o.y + o.s * 0.7 < 290;
+        if (attempt === 0 && !inside) continue;
         var buried = false;
         if (attempt === 0) {
           for (j = 0; j < objs.length; j++) {
@@ -140623,7 +140724,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
       }
       shuffle(cand);
       picks = [];
-      for (var c = 0; c < cand.length &amp;&amp; picks.length < count; c++) {
+      for (var c = 0; c < cand.length && picks.length < count; c++) {
         var oi = cand[c], ob = objs[oi], ok = true;
         for (var q = 0; q < picks.length; q++) {
           var po = objs[picks[q]];
@@ -140662,13 +140763,13 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
         } else if (op === 'tint') {
           d.hue = 110 + Math.round(Math.random() * 80);
           chosen = 'tint'; break;
-        } else if (op === 'remove' &amp;&amp; !removeUsed) {
+        } else if (op === 'remove' && !removeUsed) {
           removeUsed = true;
           chosen = 'remove'; break;
         }
       }
       if (chosen === 'swap') {
-        var av = sc.pool.filter(function (e2) { return e2 !== o2.e &amp;&amp; !used[e2]; });
+        var av = sc.pool.filter(function (e2) { return e2 !== o2.e && !used[e2]; });
         if (!av.length) av = sc.pool.filter(function (e2) { return e2 !== o2.e; });
         if (!av.length) av = ['❓'];
         var alt = av[Math.floor(Math.random() * av.length)];
@@ -140695,7 +140796,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
       var o = sc.objects[i];
       var e = o.e, x = o.x, y = o.y, s = o.s, rot = 0, style = '';
       var d = diffByObj[i];
-      if (side === 'B' &amp;&amp; d) {
+      if (side === 'B' && d) {
         if (d.op === 'remove') continue;
         if (d.op === 'swap') e = d.alt;
         else if (d.op === 'scale') s = d.sB;
@@ -140706,7 +140807,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
         (rot ? ' transform="rotate(' + rot + ' ' + x + ' ' + y + ')"' : '') + '>' + e + '</text>';
     }
     for (var k = 0; k < diffs.length; k++) {
-      if (!found[k] &amp;&amp; hintIdx !== k) continue;
+      if (!found[k] && hintIdx !== k) continue;
       var d2 = diffs[k];
       var anc = side === 'B' ? d2.pB : d2.pA;
       var sz = side === 'B' ? d2.sB : d2.sA;
@@ -140801,6 +140902,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
       hintIdx = -1;
       renderAll();
       updateHud();
+      foundSfx();
       setStatus('找到一处 · +100 · 还剩 ' + (diffCount - foundCount()) + ' 处');
       if (foundCount() >= diffCount) completeLevel();
     } else {
@@ -140822,6 +140924,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
     deadline = Date.now() + left;
     frozenLeft = left;
     timeEl.textContent = fmtTime(left);
+    wrongSfx();
     setStatus('这里没有不同 · -2 秒');
     clearTimeout(shakeTimerA);
     clearTimeout(shakeTimerB);
@@ -140832,6 +140935,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
 
   function useHint() {
     if (!playing || paused || over) return;
+    hintSfx();
     var candidates = [];
     for (var i = 0; i < diffs.length; i++) if (!found[i]) candidates.push(i);
     if (!candidates.length) return;
@@ -140846,7 +140950,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
     clearTimeout(hintTimer);
     hintTimer = setTimeout(function () {
       hintIdx = -1;
-      if (playing &amp;&amp; !paused &amp;&amp; !over) renderAll();
+      if (playing && !paused && !over) renderAll();
     }, 1800);
     if (left <= 0) finishRun('timeup');
   }
@@ -140856,6 +140960,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
     paused = false;
     clearTimeout(hintTimer);
     hintIdx = -1;
+    bonusSfx();
     var left = Math.max(0, deadline - Date.now());
     var bonus = 200 + Math.round(left / 1000) * 5;
     score += bonus;
@@ -140892,6 +140997,7 @@ button:focus-visible{outline:2px solid rgba(244,114,182,0.72);outline-offset:2px
     over = true;
     clearTimeout(hintTimer);
     hintIdx = -1;
+    if (reason === 'timeup') timeupSfx(); else bonusSfx();
     clearProgress();
     if (score > bestFor(mode)) {
       bests[mode] = score;
