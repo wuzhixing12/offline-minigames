@@ -82,6 +82,31 @@
   .mode-card span{display:block;font-size:8.6px;color:#5f7d8c;margin-top:4px;line-height:1.5}
   .mode-card em{position:absolute;top:7px;right:8px;font-style:normal;font-size:7.5px;color:#0f4a43;
     background:#5eead4;border-radius:5px;padding:1px 5px;font-weight:700;letter-spacing:.06em}
+  .relicbox{margin:0 0 14px;padding:10px 12px 12px;border-radius:13px;
+    background:rgba(196,181,253,.05);border:1px solid rgba(196,181,253,.16)}
+  .relichead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+  .relichead b{font-size:11px;color:#e9d5ff;letter-spacing:.1em}
+  .relichead span{font-size:8.4px;color:#7d8fa8}
+  .relicrow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .relic-card{position:relative;padding:8px 8px 9px;border-radius:11px;cursor:pointer;text-align:left;
+    background:rgba(7,17,23,.9);border:1px solid rgba(196,181,253,.16);transition:border-color .15s,transform .15s;opacity:.72}
+  .relic-card:hover{transform:translateY(-2px);opacity:1}
+  .relic-card.sel{border-color:#c4b5fd;box-shadow:0 0 0 1px rgba(196,181,253,.45),0 8px 24px rgba(196,181,253,.16);opacity:1}
+  .relic-card.locked{opacity:.42;cursor:not-allowed}
+  .relic-card b{display:block;font-size:10.5px;color:#f5ecff;letter-spacing:.05em}
+  .relic-card span{display:block;font-size:7.8px;color:#8b9dba;margin-top:3px;line-height:1.5}
+  .relic-card em{position:absolute;top:6px;right:7px;font-style:normal;font-size:10px}
+  .glyphline{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 10px;
+    padding:8px 12px;border-radius:11px;background:rgba(251,191,36,.05);border:1px solid rgba(251,191,36,.18)}
+  .glyphline b{color:#fbd147;font-size:12px;letter-spacing:.08em}
+  .glyphline span{font-size:8.6px;color:#a9944f}
+  .cursebox{margin:0 0 14px;padding:9px 12px;border-radius:11px;
+    background:rgba(251,113,133,.06);border:1px solid rgba(251,113,133,.18)}
+  .cursebox .cursehead{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+  .cursebox .cursehead b{font-size:10.5px;color:#fda4af;letter-spacing:.08em}
+  .cursebox .cursehead span{font-size:8.2px;color:#9c6b76}
+  .cursebox label{display:flex;align-items:center;gap:6px;font-size:8.8px;color:#bcd0e2;cursor:pointer}
+  .cursebox .tagline{font-size:8.2px;color:#8b6d77;line-height:1.5;margin-top:4px}
   .bigscore{font-family:var(--mono);font-size:46px;line-height:1;color:#5eead4;text-shadow:0 0 32px rgba(94,234,212,.4);margin:12px 0 2px}
   .bigscore small{font-size:14px;color:#71909f;margin-left:4px}
   .bestline{font-size:11px;color:#7f97ad;margin-bottom:8px}
@@ -127,11 +152,6 @@
   .slot.use{border-style:dashed}
   .slot.flash{animation:slotflash .4s ease}
   @keyframes slotflash{0%{transform:scale(1.14)}100%{transform:scale(1)}}
-  .combo-stat{color:#fbbf24;min-width:0}
-  .combo-stat b{color:#fde047;text-shadow:0 0 10px rgba(253,224,71,.55)}
-  .combo-pop{animation:comboPop .25s ease}
-  @keyframes comboPop{0%{transform:scale(1.4)}100%{transform:scale(1)}}
-
   #ovStats .panel{width:min(720px,96vw);text-align:left;padding:22px 22px 18px}
   .stats-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
   .stats-head h2{margin:0;font-size:18px;letter-spacing:.16em;
@@ -181,7 +201,6 @@
       <div class="bar"><em>Lv <b id="lvTxt">1</b> <b id="xpTxt">0/10</b></em><div class="track"><i id="xpFill" style="width:0%"></i></div></div>
       <div class="stat">时间 <b id="timeTxt">0:00</b></div>
       <div class="stat">击杀 <b id="killTxt">0</b></div>
-      <div class="stat combo-stat" id="comboStat" style="display:none">连击 <b id="comboTxt">0</b></div>
       <button class="stat actbtn" id="btnStats" type="button" aria-label="打开属性面板">属性 <b>Tab</b></button>
     </div>
   </header>
@@ -219,6 +238,16 @@
       <button class="mode-card" data-mode="blitz" type="button">
         <em>极速</em><b>极速风暴</b><span>8 分钟速通，敌人更密更快</span>
       </button>
+    </div>
+    <div class="glyphline" id="glyphLine"><b>◈ 古神印记 <span id="glyphCount">0</span><i id="glyphCost"></i></b><span>每局结算按存活/击杀结算·用于解锁信物</span></div>
+    <div class="relicbox" id="relicSel">
+      <div class="relichead"><b>古神信物</b><span>选择开局流派 · 每局一次</span></div>
+      <div class="relicrow" id="relicRow"></div>
+    </div>
+    <div class="cursebox" id="curseBox" style="display:none">
+      <div class="cursehead"><b>负咒深渊</b><span>高难 · 遗物概率提升作为赌注</span></div>
+      <label><input type="checkbox" id="curseChk"> 开启负咒（敌人更强更快，但遗物与印记掉落更多）</label>
+      <div class="tagline" id="curseTag"></div>
     </div>
     <button class="cta" id="btnStart">潜入暗潮</button>
   </div>
@@ -293,7 +322,6 @@
   var kills = 0, level = 1, xp = 0, xpNext = 10;
   var pulseT = 0, novaT = 2.5, shardT = 2, ripples = [];
   var stats, best = 0, shake = 0, msg = null, freeze = 0;
-  var combo = 0, comboT = 0;
   var surgeT = 0, calmT = 0, evIdx = 0;
   var camX = 0, camY = 0;
   var keys = {}, joy = null;
@@ -373,7 +401,7 @@
     boss = null; bossFlags = [false,false];
     surgeT = 0; calmT = 0; evIdx = 0;
     shake = 0; msg = null; joy = null; lastHud = 0;
-    freeze = 0; combo = 0; comboT = 0;
+    freeze = 0;
     upLevels = {};
     bag = new Array(BAG_SIZE);
     for (var bi=0;bi<BAG_SIZE;bi++) bag[bi] = null;
@@ -393,6 +421,10 @@
     };
     blades = [];
     for (var i=0;i<stats.bladeCount;i++) blades.push({ a: i*Math.PI*2/stats.bladeCount });
+    applyRelic();
+    if (curseOn && player && stats){
+      stats.armor = Math.max(stats.armor - 2, 0);
+    }
     camX = clamp(player.x - W/2, 0, Math.max(0, worldW-W));
     camY = clamp(player.y - H/2, 0, Math.max(0, worldH-H));
     document.getElementById('endEye').style.filter = '';
@@ -406,9 +438,7 @@
         hpTxt: document.getElementById('hpTxt'), hpFill: document.getElementById('hpFill'),
         lvTxt: document.getElementById('lvTxt'), xpTxt: document.getElementById('xpTxt'),
         xpFill: document.getElementById('xpFill'), timeTxt: document.getElementById('timeTxt'),
-        killTxt: document.getElementById('killTxt'),
-        comboStat: document.getElementById('comboStat'),
-        comboTxt: document.getElementById('comboTxt')
+        killTxt: document.getElementById('killTxt')
       };
     }
     var hp = Math.max(0, Math.ceil(player.hp));
@@ -421,16 +451,6 @@
     var timeS = fmt(t);
     if (hudEls.timeTxt.textContent !== timeS) hudEls.timeTxt.textContent = timeS;
     if (hudEls.killTxt.textContent !== String(kills)) hudEls.killTxt.textContent = kills;
-    if (hudEls.comboTxt && hudEls.comboStat){
-      if (combo > 1){
-        hudEls.comboTxt.textContent = combo;
-        var jumped = hudEls.comboStat.parentNode ? hudEls.comboStat : null;
-        if (jumped) hudEls.comboStat.classList.add('combo-pop');
-        hudEls.comboStat.style.display = '';
-      } else {
-        hudEls.comboStat.style.display = 'none';
-      }
-    }
   }
 
   /* ---------------- enemies ---------------- */
@@ -455,8 +475,9 @@
   };
 
   function hpScaleNow(){ return 1 + t/260 + Math.pow(t/600,2)*1.1
-    + ((mode==='endless') ? t*t/260000 : 0); }
-  function dmgScaleNow(){ return 1 + t/700; }
+    + ((mode==='endless') ? t*t/260000 : 0)
+    * (curseOn ? 1.28 : 1); }
+  function dmgScaleNow(){ return (1 + t/700) * (curseOn ? 1.2 : 1); }
 
   function pickKind(){
     var r = Math.random();
@@ -518,7 +539,34 @@
       heal: kind.heal ? kind.heal : 0, healT: 1 + Math.random()*1.5,
       boom: kind.boom ? kind.boom : 0, stationary: !!kind.stationary, arming: 0.8
     };
+    /* 精英词缀：给精英随机附加 1-2 个词缀 */
+    if (e.elite) rollAffixes(e);
     return e;
+  }
+
+  /* ---- 精英词缀系统 ---- */
+  var AFFIXES = {
+    venom:  { name:'剧毒',  col:'#4ade80', desc:'命中后中毒持续掉血' },
+    burn:   { name:'灼烧',  col:'#fb923c', desc:'命中点燃，伤害更高' },
+    vamp:   { name:'吸血',  col:'#f472b6', desc:'每次攻击回复自身' },
+    shield: { name:'护盾',  col:'#38bdf8', desc:'周期性生成临时护盾' },
+    haste:  { name:'迅捷',  col:'#a78bfa', desc:'移动更快、更敏捷' }
+  };
+  function rollAffixes(e){
+    e.affixes = [];
+    var pool = ['venom','burn','vamp','shield','haste'];
+    var n = 1 + (Math.random() < 0.35 ? 1 : 0); /* 35% 双词缀 */
+    for (var i=0;i<n;i++){
+      if (!pool.length) break;
+      var k = Math.floor(Math.random()*pool.length);
+      var id = pool.splice(k,1)[0];
+      e.affixes.push(id);
+    }
+    /* 词缀带来的属性修正 */
+    if (e.affixes.indexOf('haste') >= 0){ e.sp *= 1.28; e.r += 2; }
+    if (e.affixes.indexOf('venom') >= 0){ e.hp *= 1.12; e.hp += 40; }
+    if (e.affixes.indexOf('shield') >= 0){ e.shield = e.maxHp*0.5; e.shieldMax = e.maxHp*0.5; e.shieldT = 0.8 + Math.random(); }
+    e.maxHp = e.hp;
   }
 
   function spawnEnemy(forceElite){
@@ -558,6 +606,15 @@
     if (e.dead) return;
     var crit = Math.random() < stats.crit;
     var d = Math.max(1, Math.round(dmg * (crit ? stats.critMul : 1) * (1 - (e.armor||0))));
+    /* 词缀·护盾吸收伤害 */
+    if (e.shield > 0){
+      var abs = Math.min(e.shield, d);
+      e.shield -= abs;
+      d -= abs;
+      floats.push({ x:e.x, y:e.y-e.r-2, text:'🛡-'+abs, t:0, life:0.5, crit:false });
+      if (e.shield <= 0){ e.shieldT = 0; }
+      if (d <= 0){ e.flash = 0.14; return; }
+    }
     e.hp -= d;
     logDmg(src, d);
     e.flash = 0.14;
@@ -582,13 +639,7 @@
   function dieEnemy(e){
     if (e.dead) return;
     e.dead = true; kills++;
-    // 连击系统：击杀叠加连击，短暂时间窗口内连续击杀保持连击
-    combo++; comboT = 0; freeze = Math.max(freeze, 0.03);
-    if (combo > 1 && combo % 2 === 0){
-      floats.push({ x:e.x, y:e.y-e.r-22, text:combo+'连击', t:0, life:0.8, crit:true });
-      addParticles(e.x, e.y, '#fde047', 6, 220);
-      sfx(760 + Math.min(combo,12)*20, 0.07, 'triangle', 0.03, 60);
-    }
+    freeze = Math.max(freeze, 0.03);
     addParticles(e.x, e.y, e.col, e.elite?28:9, e.elite?260:170);
     if (e.elite){
       dropGem(e.x, e.y, 10);
@@ -662,6 +713,7 @@
     var pool = UPGRADES.filter(function(u){ return (upLevels[u.id]||0) < u.max; });
     for (var i=pool.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var tmp=pool[i]; pool[i]=pool[j]; pool[j]=tmp; }
     var picks = pool.slice(0, 3);
+    try { picks = tiltChoices(picks); } catch(e){}
     var wrap = document.getElementById('cards');
     wrap.innerHTML = '';
     if (!picks.length){
@@ -1104,6 +1156,7 @@
       spawnT -= dt;
       if (spawnT <= 0){
         var rate = Math.max(isPC?0.21:0.25, 0.76 - t*0.0012) / (MODES[mode]||MODES.watch).spawn;
+        if (curseOn) rate *= 0.82;
         spawnT = rate * (0.7 + Math.random()*0.6);
         var count = 1;
         if (Math.random() < 0.55) count++;
@@ -1285,10 +1338,46 @@
         en2.cloakVis = d < 190 ? Math.min(1, en2.cloakVis + dt*4) : Math.max(0.12, en2.cloakVis - dt*2);
         if (d < 260 && Math.random() < dt*0.8) addParticles(en2.x, en2.y, '#93c5fd', 1, 30);
       }
+      /* ---- 精英词缀行为 ---- */
+      if (en2.affixes && en2.affixes.length){
+        // 护盾：周期性恢复
+        if (en2.affixes.indexOf('shield') >= 0){
+          if (en2.shield <= 0){
+            en2.shieldT -= dt;
+            if (en2.shieldT <= 0){
+              en2.shield = en2.shieldMax * 0.8; en2.shieldT = 3.5 + Math.random();
+              addParticles(en2.x, en2.y, '#38bdf8', 8, 120);
+            }
+          }
+        }
+        // 剧毒/灼烧：命中时给对方挂持续掉血
+        if ((en2.affixes.indexOf('venom') >= 0 || en2.affixes.indexOf('burn') >= 0) && en2.dotT){
+          en2.dotT -= dt;
+          if (en2.dotT <= 0 && en2.dotTar && !en2.dotTar.hidden){
+            en2.dotT = 0.8;
+            en2.dotTar.hp = Math.max(0, en2.dotTar.hp - 1.5);
+            if (en2.dotTar.hp < 0 ) en2.dotTar.hp = 0;
+            if (en2.dotTar.hp <= 0) gameOver(false);
+            if (Math.random() < 0.5) addParticles(en2.dotTar.x, en2.dotTar.y, en2.affixes.indexOf('burn')>=0 ? '#fb923c' : '#4ade80', 2, 50);
+          }
+        }
+      }
       en2.x += mvx*sp*dt + Math.cos(en2.wob)*4*dt;
       en2.y += mvy*sp*dt + Math.sin(en2.wob*1.3)*4*dt;
       if (d < player.r + en2.r*0.86){
         hurtPlayer(en2.dmg);
+        /* 词缀·吸血：命中玩家时回血；词缀·毒/燃：给玩家挂持续掉血 */
+        if (en2.affixes && en2.affixes.length){
+          if (en2.affixes.indexOf('vamp') >= 0){
+            en2.hp = Math.min(en2.maxHp, en2.hp + en2.dmg*0.6);
+            addParticles(en2.x, en2.y, '#f472b6', 3, 80);
+          }
+          if (en2.affixes.indexOf('venom') >= 0){
+            en2.dotTar = player; en2.dotT = 0.9;
+          } else if (en2.affixes.indexOf('burn') >= 0){
+            en2.dotTar = player; en2.dotT = 0.6;
+          }
+        }
         en2.x -= dx2/d * 6; en2.y -= dy2/d * 6;
       }
       if (i % 3 === 0){
@@ -1398,7 +1487,6 @@
     }
     if (msg){ msg.t += dt; if (msg.t > msg.life) msg = null; }
     if (shake > 0) shake = Math.max(0, shake - dt*34);
-    if (combo > 0){ comboT += dt; if (comboT > 2.2){ combo = 0; } }
 
     lastHud += dt;
     if (lastHud > 0.1){ lastHud = 0; syncHud(); }
@@ -1721,9 +1809,27 @@
       ctx.fillStyle = e.elite ? '#fb7185' : '#fbbf24';
       ctx.fillRect(-bw/2, -e.r-9, bw*Math.max(0,e.hp/e.maxHp), 3);
     }
+    /* 精英词缀图标：绕身静止菱形标记 */
+    if (e.affixes && e.affixes.length){
+      var afn = e.affixes.length;
+      for (var ai=0; ai<afn; ai++){
+        var afd = AFFIXES[e.affixes[ai]];
+        if (!afd) continue;
+        var aa = -Math.PI/2 + (ai - (afn-1)/2) * 0.9;
+        var ax = Math.cos(aa) * (e.r + 15);
+        var ay = Math.sin(aa) * (e.r + 15);
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(Math.PI/4);
+        ctx.fillStyle = afd.col;
+        ctx.shadowColor = afd.col;
+        ctx.shadowBlur = 8;
+        ctx.fillRect(-3, -3, 6, 6);
+        ctx.restore();
+      }
+    }
     ctx.restore();
   }
-
   function drawBoss(){
     if (!boss) return;
     var b = boss;
@@ -2172,6 +2278,18 @@
   function gameOver(win){
     state = 'over';
     if (t > best){ best = t; try { localStorage.setItem('tx_abyss_best_v1', String(best)); } catch(e){} }
+    /* 局外成长：结算古神印记 */
+    try {
+      var g = Math.floor(t/30) + Math.min(30, Math.floor(kills/25)) + (win ? 25 : 0) + (level>=5 ? 5 : 0);
+      if (curseOn) g = Math.round(g * 1.6);
+      loadGlyphs(); glyphs += g; saveGlyphs();
+      /* 结算过一次印记后，解锁负咒选项 */
+      loadUnlocks();
+      if (glyphs >= 10 || unlocked.curse) { unlocked.curse = true; saveUnlocks(); }
+      glyphLine();
+      var gc = document.getElementById('glyphCount');
+      if (gc) gc.textContent = glyphs;
+    } catch(e){}
     document.getElementById('endTitle').textContent = win ? '黎明抵达' : '被暗潮吞没';
     document.getElementById('endTime').textContent = fmt(t);
     document.getElementById('endBest').textContent = fmt(best);
@@ -2389,6 +2507,158 @@
   })();
   document.getElementById('btnStats').addEventListener('click', toggleStats);
   document.getElementById('btnStatsClose').addEventListener('click', closeStats);
+
+  /* ---------------- 题材：古神信物 + 局外成长(古神印记) + 负咒难度 ---------------- */
+  var GLYPH_KEY = 'tx_abyss_glyphs_v1';
+  var UNLOCK_KEY = 'tx_abyss_unlocks_v1';
+  var CURSE_KEY = 'tx_abyss_curse_v1';
+  var glyphs = 0, curseOn = false, relicId = 'r_none', unlocked = {};
+  function loadGlyphs(){ try { glyphs = parseInt(localStorage.getItem(GLYPH_KEY)||'0',10)||0; } catch(e){ glyphs = 0; } }
+  function saveGlyphs(){ try { localStorage.setItem(GLYPH_KEY, String(glyphs)); } catch(e){} }
+  function loadUnlocks(){ try { unlocked = JSON.parse(localStorage.getItem(UNLOCK_KEY)||'{}')||{}; } catch(e){ unlocked = {}; } }
+  function saveUnlocks(){ try { localStorage.setItem(UNLOCK_KEY, JSON.stringify(unlocked)); } catch(e){} }
+  function loadCurse(){ try { curseOn = localStorage.getItem(CURSE_KEY)==='1'; } catch(e){ curseOn = false; } }
+  function saveCurse(){ try { localStorage.setItem(CURSE_KEY, curseOn?'1':'0'); } catch(e){} }
+
+  /* 信物定义：给一个流派开局加成 + 升级池倾斜 */
+  var RELICS = [
+    { id:'r_none',    name:'无信物', icon:'·',
+      desc:'不加成，忠实于随机', tilt:[],
+      unlocked:true,
+      apply:function(){} },
+    { id:'r_blade',   name:'双生锋刃', icon:'🗡',
+      desc:'环刃 +1 & 伤害 +6，开局即多一刀', tilt:['dmg','wide','blade','critdmg'],
+      cost:0, unlocked:true,
+      apply:function(){ stats.dmg += 6; stats.bladeCount++; rebuildBlades(); } },
+    { id:'r_blood',   name:'不灭之心', icon:'♥',
+      desc:'生命上限 +40 & 每秒回血 0.8，皮糙耐打', tilt:['regen','thick','leech','armor'],
+      cost:0, unlocked:true,
+      apply:function(){ player.maxHp += 40; player.hp = player.maxHp; stats.regen += 0.8; } },
+    { id:'r_crit',    name:'猎杀直觉', icon:'⚡',
+      desc:'暴击率 +25% & 暴伤 +50%，脆皮高爆发', tilt:['crit','critdmg','blade','wide'],
+      cost:0, unlocked:true,
+      apply:function(){ stats.crit += 0.25; stats.critMul += 0.5; } },
+    { id:'r_pulse',   name:'潮汐之心', icon:'◉',
+      desc:'核心脉冲范围 +60 & 伤害 +0.4，清屏流', tilt:['pulse','nova','shard','wide'],
+      cost:30,
+      apply:function(){ stats.pulseR += 60; stats.pulseDmg += 0.4; } },
+    { id:'r_thorn',   name:'荆棘之躯', icon:'✶',
+      desc:'护甲 +6 & 棘甲解锁，贴脸反伤流', tilt:['thorn','armor','leech','regen'],
+      cost:30,
+      apply:function(){ stats.armor += 6; stats.thornLv = Math.max(stats.thornLv, 1); } },
+    { id:'r_relic',   name:'遗物亲和', icon:'◇',
+      desc:'开局带一件正面遗物，拾取范围 +40', tilt:['magnet','xpmul','regen','pulse'],
+      cost:40,
+      apply:function(){ stats.magnet += 40; if (dropItem && typeof dropItem === 'function'){ setTimeout(function(){ try{ dropItem(player.x + 30, player.y - 30, 'rare'); }catch(e){} }, 400); } } },
+    { id:'r_null',    name:'贪噬者', icon:'☠',
+      desc:'敌人变强但印记获取 +60%，赌徒专属', tilt:[], cost:50,
+      apply:function(){} }
+  ];
+
+  function relicUnlocked(rid){
+    var r = relById(rid); if (!r) return false;
+    if (r.unlocked === true) return true;
+    return unlocked[rid] === true;
+  }
+  function relById(id){ for (var i=0;i<RELICS.length;i++) if (RELICS[i].id === id) return RELICS[i]; return null; }
+  function glyphLine(){
+    loadGlyphs();
+    var el = document.getElementById('glyphCount');
+    if (el) el.textContent = glyphs;
+    var cost = document.getElementById('glyphCost');
+    if (cost) cost.textContent = '';
+  }
+  function renderRelics(){
+    var row = document.getElementById('relicRow');
+    if (!row) return;
+    row.innerHTML = '';
+    RELICS.forEach(function(r){
+      var own = relicUnlocked(r.id) || r.unlocked;
+      var card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'relic-card' + (r.id === relicId ? ' sel' : '') + (own ? '' : ' locked');
+      card.innerHTML = '<em>' + r.icon + '</em><b>' + r.name + '</b><span>' + r.desc + '</span>';
+      if (!own) card.innerHTML += '<span>🔒 需 ' + (r.cost||0) + ' 印记解锁</span>';
+      if (r.id === 'r_none') card.classList.add('sel');
+      card.addEventListener('click', function(){
+        if (!own){
+          /* 两次点击：第一次提示确认，第二次确认购买 */
+          loadGlyphs();
+          if (glyphs >= (r.cost||0)){
+            if (card.__confirming){
+              glyphs -= (r.cost||0); saveGlyphs();
+              loadUnlocks(); unlocked[r.id] = true; saveUnlocks();
+              glyphLine();
+              renderRelics();
+              renderCurse();
+              sfx(620,.14,'triangle',.06); setTimeout(function(){sfx(820,.16,'triangle',.05);},90);
+            } else {
+              card.__confirming = true;
+              card.innerHTML = '<em>' + r.icon + '</em><b>确认解锁？</b><span>再点一次花费 ' + (r.cost||0) + ' 印记</span>';
+              setTimeout(function(){ if (card.__confirming){ card.__confirming = false; renderRelics(); } }, 2500);
+              sfx(500,.1,'triangle',.05);
+            }
+          } else {
+            sfx(140,.15,'sawtooth',.05,-12);
+          }
+          return;
+        }
+        relicId = r.id;
+        var cards = row.querySelectorAll('.relic-card');
+        for (var i=0;i<cards.length;i++) cards[i].classList.remove('sel');
+        card.classList.add('sel');
+        sfx(520,.1,'triangle',.05,150);
+      });
+      row.appendChild(card);
+    });
+  }
+
+  /* 负咒难度 UI */
+  function renderCurse(){
+    var box = document.getElementById('curseBox');
+    if (!box) return;
+    var on = unlockCurseOn();
+    box.style.display = on ? '' : 'none';
+    var chk = document.getElementById('curseChk');
+    if (chk) chk.checked = curseOn;
+    var tag = document.getElementById('curseTag');
+    if (tag) tag.textContent = curseOn ? '当前：敌人生长更快、掉血更狠，但遗物/印记掉落提高' : '当前：关闭负咒';
+  }
+  function unlockCurseOn(){
+    loadUnlocks();
+    return (unlocked.curse === true) || glyphs >= 60;
+  }
+  loadGlyphs(); loadUnlocks(); loadCurse();
+  glyphLine();
+  renderRelics();
+  renderCurse();
+
+  (function(){
+    var chk = document.getElementById('curseChk');
+    if (chk) chk.addEventListener('change', function(){
+      curseOn = !!chk.checked; saveCurse(); renderCurse();
+    });
+  })();
+
+  function applyRelic(){
+    var r = relById(relicId) || RELICS[0];
+    if (r && typeof r.apply === 'function') r.apply();
+  }
+  function tiltChoices(picks){
+    /* 把升级池向所选流派倾斜：让同流派升级更容易出现在三选一里 */
+    var r = relById(relicId) || RELICS[0];
+    if (!r || !r.tilt || r.tilt.length === 0) return picks;
+    var pool = UPGRADES.filter(function(u){ return (upLevels[u.id]||0) < u.max; });
+    if (pool.length < 3) return picks;
+    var tile = pool.filter(function(u){ return r.tilt.indexOf(u.id) >= 0; });
+    // 至少塞 1 个流派升级进三选一（若还有没拿满的）
+    if (tile.length > 0){
+      var chosen = tile[Math.floor(Math.random()*tile.length)];
+      var idx = Math.floor(Math.random()*3);
+      picks[idx] = chosen;
+    }
+    return picks;
+  }
   window.addEventListener('resize', fitCanvas);
   document.addEventListener('visibilitychange', function(){
     if (document.hidden && state === 'play') state = 'pause';
