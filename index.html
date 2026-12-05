@@ -2392,7 +2392,7 @@
   </noscript>
   <header class="hero">
     <div class="hero-copy">
-      <span class="eyebrow"><i class="dot"></i><span id="hero-count">80 款游戏 · v1.50.5 · 双击即玩</span></span>
+      <span class="eyebrow"><i class="dot"></i><span id="hero-count">80 款游戏 · v1.57 · 双击即玩</span></span>
       <h1>离线小游戏合集</h1>
       <p class="welcome">欢迎您游玩此小游戏合集</p>
       <p class="lead">不用联网、不用安装、不用解压。<span id="lead-count">80</span> 款游戏完整打包在这一个文件里，双击就能玩。挑一个开始，或者把手气交给骰子。</p>
@@ -2601,7 +2601,7 @@
 
   <footer class="foot">
     <div class="foot-bottom">
-      <span>离线小游戏合集 · 单文件版 · <button class="ver-btn" id="updates-btn" type="button" title="查看更新日志">v1.50.5 · 更新日志</button></span>
+      <span>离线小游戏合集 · 单文件版 · <button class="ver-btn" id="updates-btn" type="button" title="查看更新日志">v1.57 · 更新日志</button></span>
       <span id="foot-en">80 games · 11 categories · fully offline</span>
     </div>
   </footer>
@@ -2633,6 +2633,54 @@
       <button class="sheet-close" id="updates-close" type="button" aria-label="关闭更新日志">×</button>
     </div>
     <div class="sheet-body upd-log">
+      <div class="upd-ver"><b>v1.57</b><span>2026-12-06</span></div>
+      <ul>
+        <li>《暗潮幸存者》Meta 化大更新：
+          <ul>
+            <li>移除连击：简化反馈，专注走位与构筑。</li>
+            <li>开局信物 + 古神印记（局外成长）：每局开局可从信物中选一个流派（双生锋刃 / 不灭之心 / 猎杀直觉 / 潮汐之心 / 荆棘之躯 / 遗物亲和 / 贪噬者），铸就不同流派；击杀与存活结算「古神印记」，用于永久解锁更强信物。</li>
+            <li>新增 5 种精英词缀：剧毒 / 灼烧（命中上持续伤害）、吸血（命中自愈）、护盾（周期性生成护盾）、迅捷（更快更敏捷），精英随机携带 1-2 个词缀并有专属标记。</li>
+            <li>画面与反馈打磨。</li>
+          </ul>
+        </li>
+      </ul>
+      <div class="upd-ver"><b>v1.56</b><span>2026-12-06</span></div>
+      <ul>
+        <li>《暗潮幸存者》大型更新：
+          <ul>
+            <li>三个新模式：经典守夜人（标准 10 分钟生存）、无尽深渊试炼（无时限，敌人无限变强）、极速风暴（8 分钟速通，敌人更密更快）。</li>
+            <li>新增 8 种怪物：分裂者、冲锋者、坦克、环绕者、潜行者、萨满祭司、爆裂地雷、基础小孢子。</li>
+            <li>打击感全面加强：命中飘伤害数字、暴击火花粒子与短暂顿帧、击杀与首领战震屏与音效。</li>
+            <li>画面与氛围增强：新怪专属造型、冲刺蓄力状态形变、战斗粒子与背景光效更丰富。</li>
+          </ul>
+        </li>
+      </ul>
+      <div class="upd-ver"><b>v1.55</b><span>2026-12-05</span></div>
+      <ul>
+        <li>为 14 款游戏的存档读写接入统一存档 util（saveUtil），把分散的 localStorage 调用收敛成 load / save / migrate 三个安全方法。</li>
+        <li>涉及游戏：对联、记忆翻牌、找不同、数桥、数字拼图、棋子翻面（reversi）、消消乐、渔港、打地鼠、雨夜迷宫、字形记忆、诗词填空、弹幕清除、黄金矿工；旧版存档自动迁移。</li>
+      </ul>
+      <div class="upd-ver"><b>v1.54</b><span>2026-12-05</span></div>
+      <ul>
+        <li>12 款游戏的计时循环由 setInterval 统一升级为 requestAnimationFrame（rAF）+ deltaTime 驱动；页面后台或最小化时自动暂停计时，更省电。</li>
+        <li>游戏底层不再依赖固定间隔定时器，动画帧由浏览器统一调度、页面不可见时暂停，整体更省电，音画手感与玩法时长不变。</li>
+      </ul>
+      <div class="upd-ver"><b>v1.53</b><span>2026-12-05</span></div>
+      <ul>
+        <li>目录表格的手游评级 / 难度 / 时长与首页数据源（META）全面对齐，64 款游戏的标注按最新重校结果同步。</li>
+        <li>规则表（GAME_RULES）核对完整，所有带引导的游戏均有规则条目。</li>
+      </ul>
+      <div class="upd-ver"><b>v1.52</b><span>2026-12-05</span></div>
+      <ul>
+        <li>新增 TXFx 统一游戏反馈层（纯原生零依赖）：粒子爆炸、飘字、屏幕震动、合成器音效四项能力。</li>
+        <li>《记忆翻牌》《数独》接入：配对 / 填数成功爆粒子升调音效、错误低音警示 + 震屏、通关彩带与三连音。</li>
+        <li>两款游戏仍零依赖、完全离线；index.html 内联源码与 games/*.html 同步一致。</li>
+      </ul>
+      <div class="upd-ver"><b>v1.51</b><span>2026-12-05</span></div>
+      <ul>
+        <li>《黑白棋》补上全套操作手感反馈：落子 / 翻转 / 非法落子 / 悔棋 / AI 落子各有专属音效，胜负平配小旋律；落子弹翻转飘字（翻转 ≥4 子放大震屏）；状态栏加 aria-live。</li>
+        <li>《找不同》补齐反馈：找到差异、点错、用提示、通关、超时各配音效，原有机制保持不变。</li>
+      </ul>
       <div class="upd-ver"><b>v1.50.5</b><span>2026-11-24</span></div>
       <ul>
         <li>全部 80 款游戏都有了局内暂停：顶部工具栏新增「⏸ 暂停」，点一下画面冻结，点画面或按 Esc 继续。</li>
@@ -8402,7 +8450,7 @@ var FUN_LABEL = { S:'强烈推荐', A:'很值得玩', B:'值得一试', C:'一�
       var el = document.getElementById(id);
       if (el) el.textContent = v;
     }
-    setTxt('top-count', n + ' 款'); setTxt('hero-count', n + ' 款游戏 · v1.50.5 · 双击即玩');
+    setTxt('top-count', n + ' 款'); setTxt('hero-count', n + ' 款游戏 · v1.57 · 双击即玩');
     setTxt('lead-count', n);
     setTxt('rail-count', n + ' 款');
     setTxt('foot-count', n);
